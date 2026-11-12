@@ -29,6 +29,7 @@ interface GenericHomePageProps<T> {
   newItemValue: string;
   newItemLabel: string;
   newItemRoute: string;
+  allowNew?: boolean;
 
   // Funções de mapeamento
   mapResponseToItems: (data: any) => T[];
@@ -48,6 +49,7 @@ export default function GenericHomePage<T>({
   newItemValue,
   newItemLabel,
   newItemRoute,
+  allowNew = true,
   mapResponseToItems,
   getItemValue,
   getItemLabel,
@@ -140,10 +142,14 @@ export default function GenericHomePage<T>({
           error={error}
           searchable
           data={[
-            {
-              value: newItemValue,
-              label: newItemLabel,
-            },
+            ...(allowNew
+              ? [
+                  {
+                    value: newItemValue,
+                    label: newItemLabel,
+                  },
+                ]
+              : []),
             ...items.map((item) => ({
               value: getItemValue(item),
               label: getItemLabel(item),

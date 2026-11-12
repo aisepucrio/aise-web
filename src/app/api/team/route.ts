@@ -8,13 +8,20 @@ import { signContentImages } from "@/lib/sign-content-images";
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
 
-// Rota compartilhada entre o site público e o editor: com sessão de admin,
-// retorna todos os membros (inclusive inativos); sem sessão, só os ativos.
+// Rota compartilhada entre o site público e o editor:
+// - admin: todos os membros (inclusive inativos)
+// - usuário logado (não-admin): só o próprio registro (edição restrita ao
+//   próprio perfil, conforme WAIS17)
+// - sem sessão (site público): só os ativos
 export async function GET(request: NextRequest) {
   try {
     const session = await getSession(request);
     const team = await listTeamMembers(
-      session?.role === "admin" ? {} : { onlyActive: true },
+      session?.role === "admin"
+        ? {}
+        : session
+          ? { email: session.email }
+          : { onlyActive: true },
     );
     return NextResponse.json(
       { team: await signContentImages(team) },
@@ -29,12 +36,29 @@ export async function GET(request: NextRequest) {
 export async function POST(request: NextRequest) {
   try {
     requireCSRF(request);
-    await requireUser(request);
+    const session = await requireUser(request);
 
     const data = await request.json();
     const member = data.member || data;
     const isNew = data.isNew === true;
     const originalEmail = data.originalItemId || member.email;
+
+    // WAIS17: backend valida a identidade real da sessão (nunca confia em
+    // email vindo do corpo da requisição) antes de aceitar a escrita.
+    if (session.role !== "admin") {
+      if (isNew) {
+        return NextResponse.json(
+          { error: "Apenas administradores podem cadastrar novos membros" },
+          { status: 403 },
+        );
+      }
+      if (originalEmail.toLowerCase() !== session.email.toLowerCase()) {
+        return NextResponse.json(
+          { error: "Você só pode editar o seu próprio perfil" },
+          { status: 403 },
+        );
+      }
+    }
 
     const validation = validateMemberBeforeUpdate(member);
     if (!validation.valid) {

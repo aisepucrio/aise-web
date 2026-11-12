@@ -14,7 +14,7 @@ import {
   MantineProvider,
 } from "@mantine/core";
 import { motion } from "framer-motion";
-import { IconBulb, IconCopy, IconBrain, IconCode } from "@tabler/icons-react";
+import { IconBulb, IconCopy, IconBrain, IconCode, IconUserCircle } from "@tabler/icons-react";
 import { BadgeBox } from "./BadgeBox";
 import LinkGroup from "./LinkGroup";
 import { useMediaQuery } from "@mantine/hooks";
@@ -96,16 +96,31 @@ export default function TeamMemberProfile({ member }: TeamMemberProfileProps) {
                     boxShadow: "0 4px 12px rgba(0,0,0,0.1)",
                   }}
                 >
-                  <img
-                    src={member.imageUrl}
-                    alt={member.name}
-                    style={{
-                      width: "100%",
-                      height: "100%",
-                      objectFit: "cover",
-                      objectPosition: "top",
-                    }}
-                  />
+                  {member.imageUrl ? (
+                    <img
+                      src={member.imageUrl}
+                      alt={member.name}
+                      style={{
+                        width: "100%",
+                        height: "100%",
+                        objectFit: "cover",
+                        objectPosition: "top",
+                      }}
+                    />
+                  ) : (
+                    <Box
+                      style={{
+                        width: "100%",
+                        height: "100%",
+                        display: "flex",
+                        alignItems: "center",
+                        justifyContent: "center",
+                        background: "#f1f3f5",
+                      }}
+                    >
+                      <IconUserCircle size={96} color="#adb5bd" />
+                    </Box>
+                  )}
                 </Box>
 
                 {member.email && (

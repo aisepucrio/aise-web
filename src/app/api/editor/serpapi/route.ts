@@ -1,18 +1,18 @@
 import { NextRequest, NextResponse } from "next/server";
 import { fetchPublications } from "@/lib/serpapi";
-import { requireUser } from "@/lib/auth-server";
+import { requireAdmin } from "@/lib/auth-server";
 import { requireCSRF } from "@/lib/csrf-protection";
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
 
 // Busca publicações via SerpAPI. A rota antiga não exigia login (qualquer um
-// podia gastar a cota da API); agora exige sessão, já que estamos tocando
-// nela mesmo.
+// podia gastar a cota da API); agora exige sessão de admin — é parte do
+// fluxo de Publications, que WAIS17 restringe a admin.
 export async function POST(request: NextRequest) {
   try {
     requireCSRF(request);
-    await requireUser(request);
+    await requireAdmin(request);
 
     const { authorId, yearCutoff } = await request.json();
 

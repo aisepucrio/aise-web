@@ -1,6 +1,6 @@
 import { NextRequest, NextResponse } from "next/server";
 import { listPublications, appendPublications, replacePublications } from "@shared/db";
-import { requireUser } from "@/lib/auth-server";
+import { requireAdmin } from "@/lib/auth-server";
 import { requireCSRF } from "@/lib/csrf-protection";
 
 export const runtime = "nodejs";
@@ -22,7 +22,10 @@ export async function GET() {
 export async function POST(request: NextRequest) {
   try {
     requireCSRF(request);
-    await requireUser(request);
+    // WAIS17: Publications é exclusivo de admin (usuário comum nem vê a
+    // aba no editor); o GET continua aberto porque também serve o site
+    // público, que não muda de escopo nessa tarefa.
+    await requireAdmin(request);
 
     const { publications, mode } = await request.json();
     if (!Array.isArray(publications) || !["append", "replace"].includes(mode)) {

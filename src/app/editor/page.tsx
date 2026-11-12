@@ -33,7 +33,7 @@ export default function HomePage() {
       case "researches":
         return <ResearchesHomePage />;
       case "publications":
-        return <PublicationsHomePage />;
+        return isAdmin ? <PublicationsHomePage /> : <TeamHomePage />;
       case "tools":
         return <ToolsHomePage />;
       case "birthdays":

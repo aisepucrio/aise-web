@@ -57,9 +57,11 @@ export default function TabNavigation({
   onTabChange,
   isAdmin = false,
 }: TabNavigationProps) {
-  // Filter tabs based on admin status
+  // Filter tabs based on admin status (WAIS17: Publications é exclusivo
+  // de admin; usuário comum só vê Team/Researches/Tools/próprio perfil)
+  const adminOnlyTabs = ["birthdays", "publications"];
   const visibleTabs = TABS.filter(
-    (tab) => tab.id !== "birthdays" || isAdmin
+    (tab) => !adminOnlyTabs.includes(tab.id) || isAdmin
   );
 
   return (

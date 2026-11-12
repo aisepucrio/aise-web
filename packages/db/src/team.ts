@@ -131,10 +131,14 @@ function buildItems(member: LegacyTeamMember) {
 /* ----------------------------------- Reads ----------------------------------- */
 
 export async function listTeamMembers(
-  opts: { onlyActive?: boolean } = {},
+  opts: { onlyActive?: boolean; email?: string } = {},
 ): Promise<LegacyTeamMember[]> {
   const rows = await prisma.team_Members.findMany({
-    where: opts.onlyActive ? { is_active: true } : undefined,
+    where: opts.email
+      ? { google_email: { equals: opts.email, mode: "insensitive" } }
+      : opts.onlyActive
+        ? { is_active: true }
+        : undefined,
     include: { editable: { include: { items: true } } },
     orderBy: { id: "asc" },
   });

@@ -11,9 +11,9 @@ export const dynamic = "force-dynamic";
 export async function GET(request: NextRequest) {
   try {
     const session = await getSession(request);
-    const tools = await listTools(
-      session?.role === "admin" ? {} : { onlyActive: true },
-    );
+    // WAIS17: qualquer usuário logado (admin ou não) vê tudo; só o site
+    // público (sem sessão) é filtrado pra só os ativos.
+    const tools = await listTools(session ? {} : { onlyActive: true });
     return NextResponse.json(
       { tools: await signContentImages(tools) },
       { headers: { "Cache-Control": "no-store" } },
