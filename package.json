@@ -10,6 +10,7 @@
     "build": "next build",
     "start": "next start",
     "lint": "eslint",
+    "db:import-login": "node --env-file-if-exists=.env.local packages/db/scripts/import-login-sheet.mjs",
     "postinstall": "prisma generate --schema=packages/db/prisma/schema.prisma"
   },
   "dependencies": {

@@ -1,11 +1,12 @@
-// Server-side auth: validates Google ID tokens and checks permissions via
-// sheet whitelist ("Login" tab). Usado tanto pelas rotas exclusivas do editor
-// quanto pelas rotas de conteúdo compartilhadas (que usam getSession pra
-// decidir entre a visão de admin e a visão pública).
+// Server-side auth: o Google só confirma QUEM é o usuário (ID token
+// verificado); O QUE ele pode fazer vem do banco (Team_Members.role). Usado
+// tanto pelas rotas exclusivas do editor quanto pelas rotas de conteúdo
+// compartilhadas (que usam getSession pra decidir entre a visão de admin e a
+// visão pública).
 
 import { NextRequest, NextResponse } from "next/server";
 import { OAuth2Client } from "google-auth-library";
-import { readSheetData } from "@/lib/google-sheets";
+import { findUserRole } from "@shared/db";
 
 const client = new OAuth2Client(process.env.GOOGLE_CLIENT_ID);
 
@@ -21,16 +22,6 @@ export interface UserSession {
   role: "user" | "admin";
   emailVerified: boolean;
 }
-
-interface LoginSheetRow {
-  email: string;
-  role: string;
-}
-
-/** In-memory cache for allowed users list */
-let allowedUsersCache: LoginSheetRow[] | null = null;
-let cacheTimestamp = 0;
-const CACHE_TTL_MS = 5 * 60 * 1000;
 
 async function verifyGoogleToken(
   idToken: string,
@@ -54,28 +45,7 @@ async function verifyGoogleToken(
   }
 }
 
-async function getAllowedUsers(): Promise<LoginSheetRow[]> {
-  const now = Date.now();
-  if (allowedUsersCache && now - cacheTimestamp < CACHE_TTL_MS) {
-    return allowedUsersCache;
-  }
-
-  const sheetName = process.env.LOGIN_SHEET_NAME || "Login";
-  const rows = await readSheetData(sheetName);
-
-  allowedUsersCache =
-    rows.length >= 2
-      ? rows.slice(1).map((row) => ({
-          email: String(row[0] || "").toLowerCase().trim(),
-          role: String(row[1] || "").toLowerCase().trim(),
-        }))
-      : [];
-
-  cacheTimestamp = now;
-  return allowedUsersCache;
-}
-
-/** Validates a raw Google ID token against the Login sheet whitelist. */
+/** Validates a raw Google ID token and looks up the user's role in the database. */
 export async function validateUserAuth(
   idToken: string,
 ): Promise<UserSession | null> {
@@ -85,15 +55,10 @@ export async function validateUserAuth(
   if (!googleData || !googleData.emailVerified) return null;
 
   const email = googleData.email.toLowerCase();
-  const allowedUsers = await getAllowedUsers();
-  const match = allowedUsers.find((u) => u.email === email);
-  if (!match) return null;
+  const role = await findUserRole(email);
+  if (!role) return null;
 
-  return {
-    email,
-    role: match.role === "admin" ? "admin" : "user",
-    emailVerified: true,
-  };
+  return { email, role, emailVerified: true };
 }
 
 function getAuthToken(request: NextRequest): string | null {

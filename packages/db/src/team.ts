@@ -4,6 +4,7 @@ import type {
   Team_Member_Editables,
   Team_Member_Items,
   TeamMemberItemType,
+  TeamRole,
 } from "@prisma/client";
 
 // Mapeia entre as 3 tabelas normalizadas (Team_Members, Team_Member_Editables,
@@ -145,6 +146,76 @@ export async function listTeamMembers(
   return rows.filter((r): r is MemberWithRelations & { editable: NonNullable<MemberWithRelations["editable"]> } => !!r.editable).map(toLegacy);
 }
 
+/* --------------------------- Usuários / acesso (WAIS19) --------------------------- */
+// Team_Members é a fonte de autorização do editor: ter um registro aqui é o
+// que permite logar, e `role` define admin/user (substitui a aba "Login" da
+// planilha).
+
+export interface TeamUser {
+  email: string;
+  name: string;
+  role: TeamRole;
+  is_active: boolean;
+}
+
+function emailEquals(email: string) {
+  return { equals: email.trim(), mode: "insensitive" as const };
+}
+
+/** Papel de acesso ao editor, ou null se o email não está cadastrado. */
+export async function findUserRole(email: string): Promise<TeamRole | null> {
+  const row = await prisma.team_Members.findFirst({
+    where: { google_email: emailEquals(email) },
+    select: { role: true },
+  });
+  return row?.role ?? null;
+}
+
+export async function listUsers(): Promise<TeamUser[]> {
+  const rows = await prisma.team_Members.findMany({
+    select: { google_email: true, name: true, role: true, is_active: true },
+    orderBy: { id: "asc" },
+  });
+  return rows.map((r) => ({
+    email: r.google_email,
+    name: r.name ?? "",
+    role: r.role,
+    is_active: r.is_active,
+  }));
+}
+
+/**
+ * Cria um usuário só com o email (papel `user` por padrão). O perfil fica
+ * vazio e inativo (fora do site público) até o próprio membro logar e
+ * completá-lo — upsertTeamMember reativa no primeiro salvamento.
+ * Retorna false se o email já está cadastrado.
+ */
+export async function createUser(email: string): Promise<boolean> {
+  const normalized = email.trim().toLowerCase();
+  const existing = await prisma.team_Members.findFirst({
+    where: { google_email: emailEquals(normalized) },
+  });
+  if (existing) return false;
+
+  await prisma.team_Members.create({
+    data: {
+      google_email: normalized,
+      is_active: false,
+      editable: { create: {} },
+    },
+  });
+  return true;
+}
+
+/** Retorna false se o email não está cadastrado. */
+export async function setUserRole(email: string, role: TeamRole): Promise<boolean> {
+  const result = await prisma.team_Members.updateMany({
+    where: { google_email: emailEquals(email) },
+    data: { role },
+  });
+  return result.count > 0;
+}
+
 /* -------------------------- Create/update (editor CRUD) -------------------------- */
 
 /** Espelha updateTeamMember(member, isNew, originalEmail) do fluxo antigo. */
@@ -186,7 +257,15 @@ export async function upsertTeamMember(
   await prisma.$transaction(async (tx) => {
     await tx.team_Members.update({
       where: { id: existing.id },
-      data: { google_email: member.email, name: member.name || null, birth_date },
+      // Reativa automaticamente: só muda algo pra um usuário recém-criado
+      // (WAIS19), já que o formulário completo exige todos os campos antes
+      // de deixar salvar — chegar até aqui já significa perfil completo.
+      data: {
+        google_email: member.email,
+        name: member.name || null,
+        birth_date,
+        is_active: true,
+      },
     });
 
     const editable = await tx.team_Member_Editables.upsert({

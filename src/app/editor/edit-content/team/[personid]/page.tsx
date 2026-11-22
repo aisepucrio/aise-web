@@ -17,12 +17,14 @@ import { TeamMemberListItem } from "@/components/ui";
 import { TeamMemberGridItem } from "@/components/ui";
 import { TeamMemberProfile } from "@/components/ui";
 import { authFetchJson } from "@/components/editor/lib/auth-fetch";
-import { RequireAuth } from "@/components/editor/AuthContext";
+import { RequireAuth, useAuth } from "@/components/editor/AuthContext";
 import TeamFormEditor from "@/components/editor/edit-content/TeamFormEditor";
+import AdminRoleToggle from "@/components/editor/AdminRoleToggle";
 
 export default function EditContentPage() {
   const params = useParams();
   const personId = decodeURIComponent(params?.personid as string);
+  const { isAdmin } = useAuth();
 
   const {
     jsonText,
@@ -86,7 +88,10 @@ export default function EditContentPage() {
         formEditor={
           // novo bloco incluido (formEditor), para o formulário
           parsedData ? (
-            <TeamFormEditor data={parsedData} onChange={updateField} />
+            <Stack gap="md">
+              {isAdmin && !isNewItem && <AdminRoleToggle email={personId} />}
+              <TeamFormEditor data={parsedData} onChange={updateField} />
+            </Stack>
           ) : null
         }
         // display ja existente. Não foi alterado.

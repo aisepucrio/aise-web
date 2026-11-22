@@ -330,6 +330,16 @@ export function validateMemberBeforeUpdate(
   return result(errors);
 }
 
+export function validateNewUser(data: {
+  email?: string | null;
+}): ValidationResult {
+  const errors: string[] = [];
+
+  requireEmail(errors, data?.email);
+
+  return result(errors);
+}
+
 /* ----------------------------------- Teams --------------------------------- */
 
 export function validateMemberData(member: TeamMemberData): ValidationResult {
