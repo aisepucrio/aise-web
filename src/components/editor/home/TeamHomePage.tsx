@@ -74,7 +74,7 @@ export default function TeamHomePage() {
         selectLabel="Selecione seu perfil"
         instructionText={
           isAdmin
-            ? 'Selecione um membro na lista para editar o perfil, escolha "Cadastrar novo membro" para criar um perfil completo, ou use "Criar usuário" acima para liberar o acesso de alguém só pelo email — a própria pessoa completa o perfil ao logar.'
+            ? 'Selecione um membro na lista para editar o perfil, ou use "Criar usuário" acima para cadastrar alguém novo só pelo email — a própria pessoa completa o perfil ao logar.'
             : "Edite seu próprio perfil abaixo."
         }
         additionalInstructions="Não é possível mudar o email pelo editor. Se o seu email estiver incorreto, contate um administrador."
@@ -82,7 +82,8 @@ export default function TeamHomePage() {
         newItemValue="__NEW_MEMBER__"
         newItemLabel="+ Cadastrar novo membro"
         newItemRoute="/editor/edit-content/team/new"
-        allowNew={isAdmin}
+        // Membro novo entra só pelo botão "Criar usuário" (WAIS19).
+        allowNew={false}
         mapResponseToItems={(data) => {
           const team: MemberListItem[] = data.team || [];
           return team
