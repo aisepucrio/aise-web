@@ -9,6 +9,7 @@ import {
   Center,
   Stack,
   Text,
+  Group,
 } from "@mantine/core";
 import { IconAlertCircle, IconLogin } from "@tabler/icons-react";
 import { useRouter } from "next/navigation";
@@ -23,6 +24,8 @@ interface GenericHomePageProps<T> {
   selectPlaceholder?: string;
   instructionText: string | ReactNode;
   additionalInstructions?: string | ReactNode;
+  /** Elemento opcional exibido à direita do dropdown (ex.: botão "Criar usuário"). */
+  selectAction?: ReactNode;
 
   // Configurações de API
   apiEndpoint: string;
@@ -45,6 +48,7 @@ export default function GenericHomePage<T>({
   selectPlaceholder = "Escolha uma opção",
   instructionText,
   additionalInstructions,
+  selectAction,
   apiEndpoint,
   newItemValue,
   newItemLabel,
@@ -130,48 +134,52 @@ export default function GenericHomePage<T>({
           <Loader size="md" color="var(--primary)" />
         </Center>
       ) : (
-        <Select
-          radius={"md"}
-          size="md"
-          label={selectLabel}
-          placeholder={selectPlaceholder}
-          leftSection={icon}
-          value={selectedValue}
-          onChange={setSelectedValue}
-          disabled={loading}
-          error={error}
-          searchable
-          data={[
-            ...(allowNew
-              ? [
-                  {
-                    value: newItemValue,
-                    label: newItemLabel,
-                  },
-                ]
-              : []),
-            ...items.map((item) => ({
-              value: getItemValue(item),
-              label: getItemLabel(item),
-            })),
-          ]}
-          styles={{
-            label: {
-              color: "#000000",
-              fontWeight: 500,
-            },
-            input: {
-              color: "#000000",
-              borderColor: error ? "#fa5252" : undefined,
-            },
-            option: {
-              color: "#000",
-              "&[dataDisabled]": { color: "#adb5bd" },
-              "&[dataSelected]": { background: "#f1f3f5", color: "#000" },
-              "&[dataHovered]": { background: "#f8f9fa" },
-            },
-          }}
-        />
+        <Group align="flex-end" gap="sm" wrap="nowrap">
+          <Select
+            style={{ flex: 1 }}
+            radius={"md"}
+            size="md"
+            label={selectLabel}
+            placeholder={selectPlaceholder}
+            leftSection={icon}
+            value={selectedValue}
+            onChange={setSelectedValue}
+            disabled={loading}
+            error={error}
+            searchable
+            data={[
+              ...(allowNew
+                ? [
+                    {
+                      value: newItemValue,
+                      label: newItemLabel,
+                    },
+                  ]
+                : []),
+              ...items.map((item) => ({
+                value: getItemValue(item),
+                label: getItemLabel(item),
+              })),
+            ]}
+            styles={{
+              label: {
+                color: "#000000",
+                fontWeight: 500,
+              },
+              input: {
+                color: "#000000",
+                borderColor: error ? "#fa5252" : undefined,
+              },
+              option: {
+                color: "#000",
+                "&[dataDisabled]": { color: "#adb5bd" },
+                "&[dataSelected]": { background: "#f1f3f5", color: "#000" },
+                "&[dataHovered]": { background: "#f8f9fa" },
+              },
+            }}
+          />
+          {selectAction}
+        </Group>
       )}
 
       {/* Botão de Acesso */}

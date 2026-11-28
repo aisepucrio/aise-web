@@ -55,18 +55,6 @@ export default function TeamHomePage() {
 
   return (
     <Stack gap="md">
-      {isAdmin && (
-        <Group justify="flex-end">
-          <Button
-            variant="outline"
-            color="var(--primary)"
-            onClick={() => setCreateOpen(true)}
-          >
-            Criar usuário
-          </Button>
-        </Group>
-      )}
-
       <GenericHomePage<MemberListItem>
         key={refreshKey}
         title="Membros"
@@ -74,8 +62,21 @@ export default function TeamHomePage() {
         selectLabel="Selecione seu perfil"
         instructionText={
           isAdmin
-            ? 'Selecione um membro na lista para editar o perfil, ou use "Criar usuário" acima para cadastrar alguém novo só pelo email — a própria pessoa completa o perfil ao logar.'
+            ? 'Selecione um membro na lista para editar o perfil, ou use "Criar usuário" ao lado da lista para cadastrar alguém novo só pelo email — a própria pessoa completa o perfil ao logar.'
             : "Edite seu próprio perfil abaixo."
+        }
+        selectAction={
+          isAdmin && (
+            <Button
+              size="md"
+              radius="md"
+              variant="outline"
+              color="var(--primary)"
+              onClick={() => setCreateOpen(true)}
+            >
+              Criar usuário
+            </Button>
+          )
         }
         additionalInstructions="Não é possível mudar o email pelo editor. Se o seu email estiver incorreto, contate um administrador."
         apiEndpoint="/api/team"
