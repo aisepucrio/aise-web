@@ -216,6 +216,18 @@ export async function setUserRole(email: string, role: TeamRole): Promise<boolea
   return result.count > 0;
 }
 
+/**
+ * Exclui o usuário de vez: acesso ao editor e perfil. Perfil (editable),
+ * itens e vínculos com researches/tools saem junto pelo ON DELETE CASCADE.
+ * Retorna false se o email não está cadastrado.
+ */
+export async function deleteUser(email: string): Promise<boolean> {
+  const result = await prisma.team_Members.deleteMany({
+    where: { google_email: emailEquals(email) },
+  });
+  return result.count > 0;
+}
+
 /* -------------------------- Create/update (editor CRUD) -------------------------- */
 
 /** Espelha updateTeamMember(member, isNew, originalEmail) do fluxo antigo. */

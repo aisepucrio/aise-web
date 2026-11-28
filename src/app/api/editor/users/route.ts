@@ -1,5 +1,5 @@
 import { NextRequest, NextResponse } from "next/server";
-import { listUsers, createUser, setUserRole } from "@shared/db";
+import { listUsers, createUser, setUserRole, deleteUser } from "@shared/db";
 import { validateNewUser } from "@/lib/validations";
 import { requireAdmin } from "@/lib/auth-server";
 import { requireCSRF } from "@/lib/csrf-protection";
@@ -80,5 +80,33 @@ export async function PATCH(request: NextRequest) {
     return NextResponse.json({ success: true, message: "Papel atualizado" });
   } catch (error: unknown) {
     return errorResponse(error, "Erro ao atualizar papel");
+  }
+}
+
+/** Exclui o usuário (acesso + perfil). Não dá para excluir a si mesmo. */
+export async function DELETE(request: NextRequest) {
+  try {
+    requireCSRF(request);
+    const session = await requireAdmin(request);
+
+    const data = await request.json().catch(() => ({}));
+    const email = typeof data?.email === "string" ? data.email.trim() : "";
+    if (!email) {
+      return NextResponse.json({ error: "Email obrigatório" }, { status: 400 });
+    }
+    // Mesmo motivo do PATCH: garante que sempre sobra pelo menos um admin.
+    if (email.toLowerCase() === session.email.toLowerCase()) {
+      return NextResponse.json(
+        { error: "Você não pode excluir o seu próprio usuário" },
+        { status: 400 },
+      );
+    }
+
+    if (!(await deleteUser(email))) {
+      return NextResponse.json({ error: "Usuário não encontrado" }, { status: 404 });
+    }
+    return NextResponse.json({ success: true, message: "Usuário excluído" });
+  } catch (error: unknown) {
+    return errorResponse(error, "Erro ao excluir usuário");
   }
 }
