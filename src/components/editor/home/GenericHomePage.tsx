@@ -29,10 +29,8 @@ interface GenericHomePageProps<T> {
 
   // Configurações de API
   apiEndpoint: string;
-  newItemValue: string;
-  newItemLabel: string;
-  newItemRoute: string;
-  allowNew?: boolean;
+  /** Opção "novo item" no topo do dropdown; omitir quando não se cria por aqui. */
+  newItem?: { value: string; label: string; route: string };
 
   // Funções de mapeamento
   mapResponseToItems: (data: any) => T[];
@@ -50,10 +48,7 @@ export default function GenericHomePage<T>({
   additionalInstructions,
   selectAction,
   apiEndpoint,
-  newItemValue,
-  newItemLabel,
-  newItemRoute,
-  allowNew = true,
+  newItem,
   mapResponseToItems,
   getItemValue,
   getItemLabel,
@@ -95,9 +90,8 @@ export default function GenericHomePage<T>({
     setLoading(true);
 
     try {
-      if (selectedValue === newItemValue) {
-        // Novo item - redireciona para criar
-        router.push(newItemRoute);
+      if (newItem && selectedValue === newItem.value) {
+        router.push(newItem.route);
       } else {
         // Item existente - redireciona com ID/email
         router.push(getItemRoute(selectedValue));
@@ -148,14 +142,7 @@ export default function GenericHomePage<T>({
             error={error}
             searchable
             data={[
-              ...(allowNew
-                ? [
-                    {
-                      value: newItemValue,
-                      label: newItemLabel,
-                    },
-                  ]
-                : []),
+              ...(newItem ? [{ value: newItem.value, label: newItem.label }] : []),
               ...items.map((item) => ({
                 value: getItemValue(item),
                 label: getItemLabel(item),

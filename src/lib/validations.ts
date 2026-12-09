@@ -163,29 +163,6 @@ const isReservedId = (
   id: string | undefined | null
 ) => !!id && (RESERVED_IDS[kind] as readonly string[]).includes(id);
 
-export function validateEmail(email: string): boolean {
-  return EMAIL_REGEX.test(email);
-}
-
-export function validateUrl(url: string): boolean {
-  if (isBlank(url)) return true; // optional
-
-  const raw = url.trim();
-
-  try {
-    new URL(raw);
-    return true;
-  } catch {
-    // allow URLs without protocol (e.g. "example.com")
-    try {
-      new URL(`https://${raw}`);
-      return true;
-    } catch {
-      return false;
-    }
-  }
-}
-
 export function validateImgboxUrl(url: string): boolean {
   if (isBlank(url)) return false;
 
@@ -305,20 +282,6 @@ const validateImmutableField = (
   }
   return { valid: true, errors: [] };
 };
-
-// Validates that the email of a team member has not been changed
-export function validateMemberEmailUnchanged(
-  data: TeamMemberData,
-  originalEmail: string
-): ValidationResult {
-  const routeEmail = decodeURIComponent(originalEmail);
-  return validateImmutableField(
-    data.email,
-    routeEmail,
-    "Email",
-    "um perfil existente"
-  );
-}
 
 // Validates that the ID of a research has not been changed
 export function validateResearchIdUnchanged(

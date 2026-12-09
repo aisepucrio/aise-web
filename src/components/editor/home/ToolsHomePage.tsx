@@ -17,9 +17,11 @@ export default function ToolsHomePage() {
       selectLabel="Selecione um tool"
       instructionText='Selecione um tool na lista para editar suas informações, ou escolha "Criar novo tool" para adicionar um novo projeto.'
       apiEndpoint="/api/tools"
-      newItemValue="__NEW_TOOL__"
-      newItemLabel="+ Criar novo tool"
-      newItemRoute="/editor/edit-content/tool/new-tool"
+      newItem={{
+        value: "__NEW_TOOL__",
+        label: "+ Criar novo tool",
+        route: "/editor/edit-content/tool/new-tool",
+      }}
       mapResponseToItems={(data) => {
         const toolsList = data.tools || [];
         return toolsList.map((tool: any) => ({
