@@ -172,11 +172,14 @@ interface TeamFormEditorProps {
     field: keyof TeamMemberData,
     value: TeamMemberData[keyof TeamMemberData],
   ) => void;
+  /** Membro comum não troca o próprio email (é a identidade de login); o back também bloqueia. */
+  emailLocked?: boolean;
 }
 
 export default function TeamFormEditor({
   data,
   onChange,
+  emailLocked = false,
 }: TeamFormEditorProps) {
   const socialLinks = data.socialLinks || {};
 
@@ -277,8 +280,12 @@ export default function TeamFormEditor({
           }
           placeholder="seuemail@universidade.edu"
           leftSection={<IconMail size={14} />}
+          description={
+            emailLocked ? "Só um administrador pode alterar o email" : undefined
+          }
           value={data.email || ""}
           onChange={(e) => onChange("email", e.currentTarget.value)}
+          disabled={emailLocked}
           size="sm"
         />
 

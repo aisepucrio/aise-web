@@ -94,7 +94,11 @@ export default function EditContentPage() {
               {isAdmin && !isNewItem && <AdminRoleToggle email={personId} />}
               {isAdmin && !isNewItem && <ActiveMemberToggle email={personId} />}
               {isAdmin && !isNewItem && <DeleteUserButton email={personId} />}
-              <TeamFormEditor data={parsedData} onChange={updateField} />
+              <TeamFormEditor
+                data={parsedData}
+                onChange={updateField}
+                emailLocked={!isAdmin}
+              />
             </Stack>
           ) : null
         }
