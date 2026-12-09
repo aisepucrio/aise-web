@@ -51,12 +51,16 @@ export default function EditContentPage() {
     apiEndpoint: "/api/team",
     exampleData: EXAMPLE_TEAM_MEMBER,
     fetchItem: async (id) => {
-      const data = await authFetchJson("/api/team");
+      const data = await authFetchJson("/api/team?scope=editor");
       const members = data.team || [];
       const member = members.find(
         (m: any) => m.email.toLowerCase() === id.toLowerCase(),
       );
-      return member || null;
+      if (!member) return null;
+      // is_active só muda pelo toggle "Ativo"; fora do JSON pra não parecer editável.
+      const editable = { ...member };
+      delete editable.is_active;
+      return editable;
     },
     validate: validateMemberData,
     isNewItemId: (id) => id === "new" || !id || id === "undefined",

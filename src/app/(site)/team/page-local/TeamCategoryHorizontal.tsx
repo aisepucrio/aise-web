@@ -4,7 +4,7 @@ import React from "react";
 import { Box, Text } from "@mantine/core";
 import { motion } from "framer-motion";
 import { useRouter } from "next/navigation";
-import { TeamMemberGridItem } from "@/components/ui";
+import { InactiveMemberWrapper, TeamMemberGridItem } from "@/components/ui";
 import { TeamMember } from "./membertype";
 
 interface TeamCategoryHorizontalProps {
@@ -74,12 +74,16 @@ export const TeamCategoryHorizontal: React.FC<TeamCategoryHorizontalProps> = ({
           }}
         >
           {members.map((member, idx) => (
-            <TeamMemberGridItem
+            <InactiveMemberWrapper
               key={member.name}
-              member={member}
-              index={idx}
-              onClick={() => router.push(`/team/${generateSlug(member.name)}`)}
-            />
+              inactive={member.is_active === false}
+            >
+              <TeamMemberGridItem
+                member={member}
+                index={idx}
+                onClick={() => router.push(`/team/${generateSlug(member.name)}`)}
+              />
+            </InactiveMemberWrapper>
           ))}
         </Box>
       </Box>

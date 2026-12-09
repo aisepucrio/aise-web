@@ -79,7 +79,7 @@ export default function TeamHomePage() {
           )
         }
         additionalInstructions="Não é possível mudar o email pelo editor. Se o seu email estiver incorreto, contate um administrador."
-        apiEndpoint="/api/team"
+        apiEndpoint="/api/team?scope=editor"
         newItemValue="__NEW_MEMBER__"
         newItemLabel="+ Cadastrar novo membro"
         newItemRoute="/editor/edit-content/team/new"

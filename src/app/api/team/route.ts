@@ -9,20 +9,26 @@ export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
 
 // Rota compartilhada entre o site público e o editor:
-// - admin: todos os membros (inclusive inativos)
-// - usuário logado (não-admin): só o próprio registro (edição restrita ao
-//   próprio perfil, conforme WAIS17)
-// - sem sessão (site público): só os ativos
+// - editor (?scope=editor): admin vê todos; usuário comum só o próprio (WAIS17)
+// - site público com admin: também os inativos, que o site marca como tal;
+//   perfis nunca preenchidos ficam de fora (sairiam como card vazio)
+// - site público sem admin (logado ou não): só os ativos
 export async function GET(request: NextRequest) {
   try {
     const session = await getSession(request);
-    const team = await listTeamMembers(
-      session?.role === "admin"
-        ? {}
-        : session
-          ? { email: session.email }
-          : { onlyActive: true },
-    );
+    const isEditorScope = request.nextUrl.searchParams.get("scope") === "editor";
+    const isAdmin = session?.role === "admin";
+
+    let filter: Parameters<typeof listTeamMembers>[0] = { onlyActive: true };
+    if (isEditorScope && isAdmin) {
+      filter = {};
+    } else if (isEditorScope && session) {
+      filter = { email: session.email };
+    } else if (isAdmin) {
+      filter = { onlyCompleted: true };
+    }
+
+    const team = await listTeamMembers(filter);
     return NextResponse.json(
       { team: await signContentImages(team) },
       { headers: { "Cache-Control": "no-store" } },

@@ -6,7 +6,11 @@ import { Container, Box, Text, Loader, Center, Stack } from "@mantine/core";
 import { useMediaQuery } from "@mantine/hooks";
 import BackButton from "@/components/main/BackButton";
 import FlickeringGrid from "@/components/main/FlickeringGrid";
-import { TeamMemberProfile, TeamMember as TeamMemberType } from "@/components/ui";
+import {
+  InactiveMemberWrapper,
+  TeamMemberProfile,
+  TeamMember as TeamMemberType,
+} from "@/components/ui";
 
 // Tipos essenciais
 // Local TeamMember type is compatible with the one exported by the profile component
@@ -153,7 +157,9 @@ export default function TeamMemberPage() {
           Back to Team
         </BackButton>
 
-        <TeamMemberProfile member={member} />
+        <InactiveMemberWrapper inactive={member.is_active === false}>
+          <TeamMemberProfile member={member} />
+        </InactiveMemberWrapper>
       </Container>
     </Box>
   );

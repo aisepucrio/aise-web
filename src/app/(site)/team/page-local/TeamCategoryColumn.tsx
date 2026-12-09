@@ -4,7 +4,7 @@ import React from "react";
 import { Paper, Badge, Stack } from "@mantine/core";
 import { motion } from "framer-motion";
 import { useRouter } from "next/navigation";
-import { TeamMemberListItem } from "@/components/ui";
+import { InactiveMemberWrapper, TeamMemberListItem } from "@/components/ui";
 import { TeamMember } from "./membertype";
 
 interface TeamCategoryColumnProps {
@@ -67,12 +67,16 @@ export const TeamCategoryColumn: React.FC<TeamCategoryColumnProps> = ({
         {/* Lista vertical de membros */}
         <Stack gap="xs" style={{ flex: 1 }}>
           {members.map((member, idx) => (
-            <TeamMemberListItem
+            <InactiveMemberWrapper
               key={member.name}
-              member={member}
-              index={idx}
-              onClick={() => router.push(`/team/${generateSlug(member.name)}`)}
-            />
+              inactive={member.is_active === false}
+            >
+              <TeamMemberListItem
+                member={member}
+                index={idx}
+                onClick={() => router.push(`/team/${generateSlug(member.name)}`)}
+              />
+            </InactiveMemberWrapper>
           ))}
         </Stack>
       </Paper>

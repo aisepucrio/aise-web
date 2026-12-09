@@ -21,6 +21,8 @@ export interface LegacyTeamMember {
   name: string;
   position: string;
   is_alumni?: boolean;
+  // Só leitura: o editor muda pelo toggle "Ativo", nunca pelo formulário.
+  is_active?: boolean;
   university?: string;
   imageUrl: string;
   description: string;
@@ -88,6 +90,7 @@ function toLegacy(row: MemberWithRelations): LegacyTeamMember {
     name: row.name ?? "",
     position: editable.position ?? "",
     is_alumni: editable.is_alumni,
+    is_active: row.is_active,
     university: editable.university ?? "",
     imageUrl: editable.imageUrl ?? "",
     description: editable.description ?? "",
@@ -143,14 +146,14 @@ function buildItems(member: LegacyTeamMember) {
 /* ----------------------------------- Reads ----------------------------------- */
 
 export async function listTeamMembers(
-  opts: { onlyActive?: boolean; email?: string } = {},
+  opts: { onlyActive?: boolean; onlyCompleted?: boolean; email?: string } = {},
 ): Promise<LegacyTeamMember[]> {
   const rows = await prisma.team_Members.findMany({
-    where: opts.email
-      ? { google_email: normalizeEmail(opts.email) }
-      : opts.onlyActive
-        ? { is_active: true }
-        : undefined,
+    where: {
+      ...(opts.email ? { google_email: normalizeEmail(opts.email) } : {}),
+      ...(opts.onlyActive ? { is_active: true } : {}),
+      ...(opts.onlyCompleted ? { profile_completed: true } : {}),
+    },
     include: { editable: { include: { items: true } } },
     orderBy: { id: "asc" },
   });

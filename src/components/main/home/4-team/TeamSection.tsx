@@ -4,7 +4,7 @@ import { useEffect, useState } from "react";
 import { Text, Loader, Center, Stack } from "@mantine/core";
 import { useMediaQuery } from "@mantine/hooks";
 import { Carousel } from "@/components/ui";
-import { PersonCard, PersonCardProps } from "@/components/ui";
+import { InactiveMemberWrapper, PersonCard, PersonCardProps } from "@/components/ui";
 import SectionWithHeader from "@/components/main/home/SectionWithHeader";
 import homeContent from "@/../public/json/home.json";
 import { sortTeamMembers } from "@/components/main/lib/Utils";
@@ -14,7 +14,10 @@ interface TeamMember {
   position: string;
   imageUrl: string;
   description: string;
+  is_active?: boolean;
 }
+
+type TeamCard = PersonCardProps & { inactive: boolean };
 
 interface TeamData {
   team: TeamMember[];
@@ -22,7 +25,7 @@ interface TeamData {
 
 // Hook personalizado para carregar dados do time
 const useTeamData = () => {
-  const [teamData, setTeamData] = useState<PersonCardProps[]>([]);
+  const [teamData, setTeamData] = useState<TeamCard[]>([]);
   const [isLoading, setIsLoading] = useState(true);
   const [hasError, setHasError] = useState(false);
 
@@ -45,11 +48,12 @@ const useTeamData = () => {
         const sortedTeam = sortTeamMembers(data.team);
 
         // Converter dados para formato do PersonCard
-        const formatted: PersonCardProps[] = sortedTeam.map((member) => ({
+        const formatted: TeamCard[] = sortedTeam.map((member) => ({
           name: member.name,
           position: member.position,
           imageUrl: member.imageUrl,
           description: member.description,
+          inactive: member.is_active === false,
         }));
 
         if (mounted) {
@@ -128,12 +132,10 @@ export default function TeamSection() {
           itemsPerView={4}
           itemsPerViewMobile={1}
         >
-          {teamData.map((person, index) => (
-            <PersonCard
-              key={`${person.name}-${index}`}
-              {...person}
-              cardWidth={isMobile ? 200 : 280}
-            />
+          {teamData.map(({ inactive, ...person }, index) => (
+            <InactiveMemberWrapper key={`${person.name}-${index}`} inactive={inactive}>
+              <PersonCard {...person} cardWidth={isMobile ? 200 : 280} />
+            </InactiveMemberWrapper>
           ))}
         </Carousel>
       ) : (
