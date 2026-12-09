@@ -217,6 +217,29 @@ export async function setUserRole(email: string, role: TeamRole): Promise<boolea
 }
 
 /**
+ * Mostra ou esconde o membro do site público, sem mexer no acesso ao editor.
+ * Retorna "not_found" se o email não está cadastrado e "empty_profile" ao
+ * tentar ativar quem ainda não preencheu o perfil (sairia um card vazio no site).
+ */
+export async function setUserActive(
+  email: string,
+  isActive: boolean,
+): Promise<"ok" | "not_found" | "empty_profile"> {
+  const existing = await prisma.team_Members.findFirst({
+    where: { google_email: emailEquals(email) },
+    select: { id: true, name: true },
+  });
+  if (!existing) return "not_found";
+  if (isActive && !existing.name) return "empty_profile";
+
+  await prisma.team_Members.update({
+    where: { id: existing.id },
+    data: { is_active: isActive },
+  });
+  return "ok";
+}
+
+/**
  * Exclui o usuário de vez: acesso ao editor e perfil. Perfil (editable),
  * itens e vínculos com researches/tools saem junto pelo ON DELETE CASCADE.
  * Retorna false se o email não está cadastrado.
@@ -269,14 +292,14 @@ export async function upsertTeamMember(
   await prisma.$transaction(async (tx) => {
     await tx.team_Members.update({
       where: { id: existing.id },
-      // Reativa automaticamente: só muda algo pra um usuário recém-criado
-      // (WAIS19), já que o formulário completo exige todos os campos antes
-      // de deixar salvar — chegar até aqui já significa perfil completo.
+      // Só ativa no primeiro preenchimento do perfil (usuário criado pelo
+      // "Criar usuário" ainda não tem nome). Depois disso quem decide é o
+      // toggle "Ativo" do admin, então salvar o perfil não pode reativar.
       data: {
         google_email: member.email,
         name: member.name || null,
         birth_date,
-        is_active: true,
+        ...(existing.name ? {} : { is_active: true }),
       },
     });
 

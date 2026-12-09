@@ -20,6 +20,7 @@ import { authFetchJson } from "@/components/editor/lib/auth-fetch";
 import { RequireAuth, useAuth } from "@/components/editor/AuthContext";
 import TeamFormEditor from "@/components/editor/edit-content/TeamFormEditor";
 import AdminRoleToggle from "@/components/editor/AdminRoleToggle";
+import ActiveMemberToggle from "@/components/editor/ActiveMemberToggle";
 import DeleteUserButton from "@/components/editor/DeleteUserButton";
 
 export default function EditContentPage() {
@@ -91,6 +92,7 @@ export default function EditContentPage() {
           parsedData ? (
             <Stack gap="md">
               {isAdmin && !isNewItem && <AdminRoleToggle email={personId} />}
+              {isAdmin && !isNewItem && <ActiveMemberToggle email={personId} />}
               {isAdmin && !isNewItem && <DeleteUserButton email={personId} />}
               <TeamFormEditor data={parsedData} onChange={updateField} />
             </Stack>
