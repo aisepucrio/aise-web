@@ -86,6 +86,10 @@ SERPAPI_KEY=
 # Key para autenticação (cliente/servidor) ;  os dois são a mesma chave
 GOOGLE_CLIENT_ID=
 NEXT_PUBLIC_GOOGLE_CLIENT_ID=
+
+# Assina a sessão JWT do editor (30 dias, renovada a cada visita)
+# Gere com: openssl rand -base64 32
+SESSION_SECRET=
 ```
 
 ---

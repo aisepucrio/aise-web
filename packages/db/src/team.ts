@@ -162,13 +162,26 @@ function emailEquals(email: string) {
   return { equals: email.trim(), mode: "insensitive" as const };
 }
 
-/** Papel de acesso ao editor, ou null se o email não está cadastrado. */
-export async function findUserRole(email: string): Promise<TeamRole | null> {
+/** Usado pela sessão (JWT guarda só o id): email e papel atuais do membro. */
+export async function findUserById(
+  id: number,
+): Promise<{ id: number; email: string; role: TeamRole } | null> {
+  const row = await prisma.team_Members.findUnique({
+    where: { id },
+    select: { id: true, google_email: true, role: true },
+  });
+  return row ? { id: row.id, email: row.google_email, role: row.role } : null;
+}
+
+/** Id e papel de quem acabou de logar com o Google, ou null se não está cadastrado. */
+export async function findUserByEmail(
+  email: string,
+): Promise<{ id: number; email: string; role: TeamRole } | null> {
   const row = await prisma.team_Members.findFirst({
     where: { google_email: emailEquals(email) },
-    select: { role: true },
+    select: { id: true, google_email: true, role: true },
   });
-  return row?.role ?? null;
+  return row ? { id: row.id, email: row.google_email, role: row.role } : null;
 }
 
 export async function listUsers(): Promise<TeamUser[]> {

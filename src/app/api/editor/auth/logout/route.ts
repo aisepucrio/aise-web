@@ -1,5 +1,6 @@
 import { NextRequest, NextResponse } from "next/server";
 import { requireCSRF } from "@/lib/csrf-protection";
+import { SESSION_COOKIE } from "@/lib/session";
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
@@ -9,7 +10,7 @@ export async function POST(request: NextRequest) {
   try {
     requireCSRF(request);
     const response = NextResponse.json({ success: true });
-    response.cookies.delete("auth-token");
+    response.cookies.delete(SESSION_COOKIE);
     return response;
   } catch (error: unknown) {
     if (error instanceof NextResponse) return error;
