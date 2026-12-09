@@ -90,7 +90,7 @@ export default function EditResearchPage() {
     parsedData,
     validation,
     lastSaved,
-    isAutoSaving,
+    hasUnsavedChanges,
     updateField,
     handleSave,
     handleReset,
@@ -132,7 +132,7 @@ export default function EditResearchPage() {
       onReset={handleReset}
       isSaving={isSaving}
       lastSaved={lastSaved}
-      isAutoSaving={isAutoSaving}
+      hasUnsavedChanges={hasUnsavedChanges}
       formEditor={
         parsedData && (
           <Stack gap="md" style={{ paddingRight: 8 }}>

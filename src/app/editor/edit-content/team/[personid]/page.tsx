@@ -41,7 +41,7 @@ export default function EditContentPage() {
     parsedData,
     validation,
     lastSaved,
-    isAutoSaving,
+    hasUnsavedChanges,
     updateField, // foi criado, e como os outros, foi desestruturado do hook
     handleSave,
     handleReset,
@@ -89,7 +89,7 @@ export default function EditContentPage() {
         onReset={handleReset}
         isSaving={isSaving}
         lastSaved={lastSaved}
-        isAutoSaving={isAutoSaving}
+        hasUnsavedChanges={hasUnsavedChanges}
         formEditor={
           // novo bloco incluido (formEditor), para o formulário
           parsedData ? (

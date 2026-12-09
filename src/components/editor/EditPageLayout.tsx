@@ -61,9 +61,9 @@ export interface EditPageLayoutProps {
   onReset: () => void;
   isSaving: boolean;
 
-  // Autosave
+  // Status do salvamento
   lastSaved?: Date | null;
-  isAutoSaving?: boolean;
+  hasUnsavedChanges: boolean;
 
   // Preview
   preview: ReactNode;
@@ -87,7 +87,7 @@ export function EditPageLayout({
   onReset,
   isSaving,
   lastSaved,
-  isAutoSaving,
+  hasUnsavedChanges,
   preview,
 }: EditPageLayoutProps) {
   const router = useRouter();
@@ -149,7 +149,15 @@ export function EditPageLayout({
                 leftSection={<IconArrowLeft size={18} />}
                 variant="light"
                 color="var(--primary)"
-                onClick={() => router.push("/editor")}
+                onClick={() => {
+                  // Navegação interna não dispara o aviso do navegador, então confirma aqui.
+                  if (
+                    !hasUnsavedChanges ||
+                    window.confirm("Há alterações não salvas. Sair mesmo assim?")
+                  ) {
+                    router.push("/editor");
+                  }
+                }}
               >
                 Voltar
               </Button>
@@ -177,25 +185,12 @@ export function EditPageLayout({
               >
                 {validation.valid ? "Válido" : "Inválido"}
               </Badge>
-              {!isNewItem && lastSaved && (
-                <Text size="xs" c="dimmed">
-                  {isAutoSaving ? (
-                    <Text span fw={500} c="blue">
-                      Salvando automaticamente...
-                    </Text>
-                  ) : (
-                    <>
-                      Salvo há{" "}
-                      <Text span fw={500}>
-                        {Math.floor(
-                          (currentTime.getTime() - lastSaved.getTime()) / 1000,
-                        )}
-                        s
-                      </Text>
-                    </>
-                  )}
-                </Text>
-              )}
+              <SaveStatus
+                isSaving={isSaving}
+                hasUnsavedChanges={hasUnsavedChanges}
+                lastSaved={lastSaved}
+                currentTime={currentTime}
+              />
             </Stack>
           </Group>
         </Paper>
@@ -380,5 +375,48 @@ export function EditPageLayout({
         </Grid>
       </Container>
     </Box>
+  );
+}
+
+// Uma linha de status no cabeçalho: salvando, pendente ou há quanto tempo salvou.
+function SaveStatus({
+  isSaving,
+  hasUnsavedChanges,
+  lastSaved,
+  currentTime,
+}: {
+  isSaving: boolean;
+  hasUnsavedChanges: boolean;
+  lastSaved?: Date | null;
+  currentTime: Date;
+}) {
+  if (isSaving) {
+    return (
+      <Text size="xs" fw={500} c="blue">
+        Salvando...
+      </Text>
+    );
+  }
+
+  if (hasUnsavedChanges) {
+    return (
+      <Text size="xs" fw={500} c="orange">
+        Alterações não salvas
+      </Text>
+    );
+  }
+
+  if (!lastSaved) return null;
+
+  const secondsAgo = Math.floor(
+    (currentTime.getTime() - lastSaved.getTime()) / 1000,
+  );
+  return (
+    <Text size="xs" c="dimmed">
+      Salvo há{" "}
+      <Text span fw={500}>
+        {secondsAgo}s
+      </Text>
+    </Text>
   );
 }
