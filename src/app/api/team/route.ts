@@ -58,6 +58,14 @@ export async function POST(request: NextRequest) {
           { status: 403 },
         );
       }
+      // O email é a identidade de login: trocar aqui mudaria quem consegue
+      // entrar no editor com esse perfil, por isso só admin pode.
+      if (String(member.email ?? "").trim().toLowerCase() !== session.email.toLowerCase()) {
+        return NextResponse.json(
+          { error: "Você não pode alterar o seu email. Peça para um administrador" },
+          { status: 403 },
+        );
+      }
     }
 
     const validation = validateMemberBeforeUpdate(member);
