@@ -19,8 +19,7 @@ import { TeamMemberProfile } from "@/components/ui";
 import { authFetchJson } from "@/components/editor/lib/auth-fetch";
 import { RequireAuth, useAuth } from "@/components/editor/AuthContext";
 import TeamFormEditor from "@/components/editor/edit-content/TeamFormEditor";
-import AdminRoleToggle from "@/components/editor/AdminRoleToggle";
-import ActiveMemberToggle from "@/components/editor/ActiveMemberToggle";
+import UserAccessControls from "@/components/editor/UserAccessControls";
 import DeleteUserButton from "@/components/editor/DeleteUserButton";
 
 export default function EditContentPage() {
@@ -91,8 +90,7 @@ export default function EditContentPage() {
           // novo bloco incluido (formEditor), para o formulário
           parsedData ? (
             <Stack gap="md">
-              {isAdmin && !isNewItem && <AdminRoleToggle email={personId} />}
-              {isAdmin && !isNewItem && <ActiveMemberToggle email={personId} />}
+              {isAdmin && !isNewItem && <UserAccessControls email={personId} />}
               {isAdmin && !isNewItem && <DeleteUserButton email={personId} />}
               <TeamFormEditor
                 data={parsedData}
