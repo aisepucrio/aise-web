@@ -297,6 +297,7 @@ export async function upsertTeamMember(
         google_email: email,
         name: member.name || null,
         birth_date,
+        profile_completed: true,
         editable: { create: { ...editableData, items: { create: items } } },
       },
     });
@@ -313,14 +314,15 @@ export async function upsertTeamMember(
   await prisma.$transaction(async (tx) => {
     await tx.team_Members.update({
       where: { id: existing.id },
-      // Só ativa no primeiro preenchimento do perfil (usuário criado pelo
-      // "Criar usuário" ainda não tem nome). Depois disso quem decide é o
-      // toggle "Ativo" do admin, então salvar o perfil não pode reativar.
+      // Só ativa no primeiro preenchimento do perfil. Depois disso quem
+      // decide é o toggle "Ativo" do admin, então salvar não pode reativar.
       data: {
         google_email: email,
         name: member.name || null,
         birth_date,
-        ...(existing.name ? {} : { is_active: true }),
+        ...(existing.profile_completed
+          ? {}
+          : { is_active: true, profile_completed: true }),
       },
     });
 
