@@ -1,5 +1,12 @@
 import { NextRequest, NextResponse } from "next/server";
-import { listUsers, createUser, setUserRole, setUserActive, deleteUser } from "@shared/db";
+import {
+  listUsers,
+  createUser,
+  setUserRole,
+  setUserActive,
+  deleteUser,
+  normalizeEmail,
+} from "@shared/db";
 import { validateNewUser } from "@/lib/validations";
 import { requireAdmin } from "@/lib/auth-server";
 import { requireCSRF } from "@/lib/csrf-protection";
@@ -34,8 +41,8 @@ export async function POST(request: NextRequest) {
     await requireAdmin(request);
 
     const data = await request.json();
-    // Espaço sobrando é comum ao colar o email de uma mensagem.
-    const email = typeof data?.email === "string" ? data.email.trim() : "";
+    // Espaço sobrando e maiúsculas são comuns ao colar o email de uma mensagem.
+    const email = typeof data?.email === "string" ? normalizeEmail(data.email) : "";
     const validation = validateNewUser({ email });
     if (!validation.valid) {
       return NextResponse.json({ error: validation.errors.join(", ") }, { status: 400 });
@@ -82,7 +89,7 @@ export async function PATCH(request: NextRequest) {
       return NextResponse.json({ error: 'Papel deve ser "admin" ou "user"' }, { status: 400 });
     }
     // Garante que sempre sobra pelo menos um admin (quem está agindo).
-    if (role !== "admin" && email.trim().toLowerCase() === session.email.toLowerCase()) {
+    if (role !== "admin" && normalizeEmail(email) === session.email) {
       return NextResponse.json(
         { error: "Você não pode remover o seu próprio acesso de administrador" },
         { status: 400 },
@@ -105,12 +112,12 @@ export async function DELETE(request: NextRequest) {
     const session = await requireAdmin(request);
 
     const data = await request.json().catch(() => ({}));
-    const email = typeof data?.email === "string" ? data.email.trim() : "";
+    const email = typeof data?.email === "string" ? normalizeEmail(data.email) : "";
     if (!email) {
       return NextResponse.json({ error: "Email obrigatório" }, { status: 400 });
     }
     // Mesmo motivo do PATCH: garante que sempre sobra pelo menos um admin.
-    if (email.toLowerCase() === session.email.toLowerCase()) {
+    if (email === session.email) {
       return NextResponse.json(
         { error: "Você não pode excluir o seu próprio usuário" },
         { status: 400 },

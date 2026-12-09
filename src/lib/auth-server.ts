@@ -56,7 +56,7 @@ export async function validateGoogleLogin(
   const googleData = await verifyGoogleToken(idToken);
   if (!googleData || !googleData.emailVerified) return null;
 
-  const user = await findUserByEmail(googleData.email.toLowerCase());
+  const user = await findUserByEmail(googleData.email);
   if (!user) return null;
 
   return { userId: user.id, email: user.email, role: user.role };

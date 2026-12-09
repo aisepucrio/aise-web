@@ -1,5 +1,5 @@
 import { NextRequest, NextResponse } from "next/server";
-import { listTeamMembers, upsertTeamMember } from "@shared/db";
+import { listTeamMembers, normalizeEmail, upsertTeamMember } from "@shared/db";
 import { validateMemberBeforeUpdate } from "@/lib/validations";
 import { getSession, requireUser } from "@/lib/auth-server";
 import { requireCSRF } from "@/lib/csrf-protection";
@@ -40,8 +40,10 @@ export async function POST(request: NextRequest) {
 
     const data = await request.json();
     const member = data.member || data;
+    // Normaliza antes de validar e comparar com a sessão, que já vem normalizada.
+    if (typeof member.email === "string") member.email = normalizeEmail(member.email);
     const isNew = data.isNew === true;
-    const originalEmail = data.originalItemId || member.email;
+    const originalEmail = normalizeEmail(data.originalItemId || member.email);
 
     // WAIS17: backend valida a identidade real da sessão (nunca confia em
     // email vindo do corpo da requisição) antes de aceitar a escrita.
@@ -52,7 +54,7 @@ export async function POST(request: NextRequest) {
           { status: 403 },
         );
       }
-      if (originalEmail.toLowerCase() !== session.email.toLowerCase()) {
+      if (originalEmail !== session.email) {
         return NextResponse.json(
           { error: "Você só pode editar o seu próprio perfil" },
           { status: 403 },
@@ -60,7 +62,7 @@ export async function POST(request: NextRequest) {
       }
       // O email é a identidade de login: trocar aqui mudaria quem consegue
       // entrar no editor com esse perfil, por isso só admin pode.
-      if (String(member.email ?? "").trim().toLowerCase() !== session.email.toLowerCase()) {
+      if (member.email !== session.email) {
         return NextResponse.json(
           { error: "Você não pode alterar o seu email. Peça para um administrador" },
           { status: 403 },

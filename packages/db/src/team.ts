@@ -45,6 +45,17 @@ type MemberWithRelations = Team_Members & {
     | null;
 };
 
+/* ----------------------------------- Email ----------------------------------- */
+
+/**
+ * Formato único de email no banco: sem espaços nas pontas e minúsculo. Toda
+ * leitura e escrita passa por aqui, e o CHECK da migration V2 garante que
+ * nada fora desse formato entre por outro caminho.
+ */
+export function normalizeEmail(email: string): string {
+  return email.trim().toLowerCase();
+}
+
 /* ------------------------------ Datas (DD/MM/YYYY) ----------------------------- */
 
 function parseBirthday(birthday?: string | null): Date | null {
@@ -104,7 +115,7 @@ function buildEditableData(member: LegacyTeamMember) {
     university: member.university || null,
     imageUrl: member.imageUrl || null,
     description: member.description || null,
-    contact_email: member.email || null,
+    contact_email: member.email ? normalizeEmail(member.email) : null,
     lattes: member.socialLinks?.lattes || null,
     personalWebsite: member.socialLinks?.personalWebsite || null,
     linkedin: member.socialLinks?.linkedin || null,
@@ -136,7 +147,7 @@ export async function listTeamMembers(
 ): Promise<LegacyTeamMember[]> {
   const rows = await prisma.team_Members.findMany({
     where: opts.email
-      ? { google_email: { equals: opts.email, mode: "insensitive" } }
+      ? { google_email: normalizeEmail(opts.email) }
       : opts.onlyActive
         ? { is_active: true }
         : undefined,
@@ -158,10 +169,6 @@ export interface TeamUser {
   is_active: boolean;
 }
 
-function emailEquals(email: string) {
-  return { equals: email.trim(), mode: "insensitive" as const };
-}
-
 /** Usado pela sessão (JWT guarda só o id): email e papel atuais do membro. */
 export async function findUserById(
   id: number,
@@ -178,7 +185,7 @@ export async function findUserByEmail(
   email: string,
 ): Promise<{ id: number; email: string; role: TeamRole } | null> {
   const row = await prisma.team_Members.findFirst({
-    where: { google_email: emailEquals(email) },
+    where: { google_email: normalizeEmail(email) },
     select: { id: true, google_email: true, role: true },
   });
   return row ? { id: row.id, email: row.google_email, role: row.role } : null;
@@ -204,9 +211,9 @@ export async function listUsers(): Promise<TeamUser[]> {
  * Retorna false se o email já está cadastrado.
  */
 export async function createUser(email: string): Promise<boolean> {
-  const normalized = email.trim().toLowerCase();
-  const existing = await prisma.team_Members.findFirst({
-    where: { google_email: emailEquals(normalized) },
+  const normalized = normalizeEmail(email);
+  const existing = await prisma.team_Members.findUnique({
+    where: { google_email: normalized },
   });
   if (existing) return false;
 
@@ -223,7 +230,7 @@ export async function createUser(email: string): Promise<boolean> {
 /** Retorna false se o email não está cadastrado. */
 export async function setUserRole(email: string, role: TeamRole): Promise<boolean> {
   const result = await prisma.team_Members.updateMany({
-    where: { google_email: emailEquals(email) },
+    where: { google_email: normalizeEmail(email) },
     data: { role },
   });
   return result.count > 0;
@@ -239,7 +246,7 @@ export async function setUserActive(
   isActive: boolean,
 ): Promise<"ok" | "not_found" | "empty_profile"> {
   const existing = await prisma.team_Members.findFirst({
-    where: { google_email: emailEquals(email) },
+    where: { google_email: normalizeEmail(email) },
     select: { id: true, name: true },
   });
   if (!existing) return "not_found";
@@ -259,7 +266,7 @@ export async function setUserActive(
  */
 export async function deleteUser(email: string): Promise<boolean> {
   const result = await prisma.team_Members.deleteMany({
-    where: { google_email: emailEquals(email) },
+    where: { google_email: normalizeEmail(email) },
   });
   return result.count > 0;
 }
@@ -272,13 +279,14 @@ export async function upsertTeamMember(
   isNew: boolean,
   originalEmail: string = member.email,
 ): Promise<void> {
+  const email = normalizeEmail(member.email);
   const editableData = buildEditableData(member);
   const items = buildItems(member);
   const birth_date = parseBirthday(member.birthday);
 
   if (isNew) {
     const existing = await prisma.team_Members.findUnique({
-      where: { google_email: member.email },
+      where: { google_email: email },
     });
     if (existing) {
       throw new Error("Já existe um membro cadastrado com este email");
@@ -286,7 +294,7 @@ export async function upsertTeamMember(
 
     await prisma.team_Members.create({
       data: {
-        google_email: member.email,
+        google_email: email,
         name: member.name || null,
         birth_date,
         editable: { create: { ...editableData, items: { create: items } } },
@@ -296,7 +304,7 @@ export async function upsertTeamMember(
   }
 
   const existing = await prisma.team_Members.findUnique({
-    where: { google_email: originalEmail },
+    where: { google_email: normalizeEmail(originalEmail) },
   });
   if (!existing) {
     throw new Error("Membro não encontrado para atualização");
@@ -309,7 +317,7 @@ export async function upsertTeamMember(
       // "Criar usuário" ainda não tem nome). Depois disso quem decide é o
       // toggle "Ativo" do admin, então salvar o perfil não pode reativar.
       data: {
-        google_email: member.email,
+        google_email: email,
         name: member.name || null,
         birth_date,
         ...(existing.name ? {} : { is_active: true }),
@@ -330,53 +338,5 @@ export async function upsertTeamMember(
         data: items.map((it) => ({ ...it, team_member_editable_id: editable.id })),
       });
     }
-  });
-}
-
-/* ------------------------- Replace-all (publish do main) ------------------------- */
-
-/**
- * Usado pelo POST de /api/team do apps/main (o alvo do "publicar").
- * Diferente de Publications: NÃO apaga e recria tudo, porque Team_Members
- * carrega identidade de login (google_email/role/is_active). Em vez disso:
- *  - faz upsert de cada membro do payload (cria ou atualiza o conteúdo)
- *  - quem não está mais no payload é marcado is_active=false (não é apagado,
- *    preserva histórico/identidade — só some da listagem pública)
- */
-export async function replaceTeamMembers(members: LegacyTeamMember[]): Promise<void> {
-  const emails = members.map((m) => m.email);
-
-  await prisma.$transaction(async (tx) => {
-    for (const member of members) {
-      const editableData = buildEditableData(member);
-      const items = buildItems(member);
-      const birth_date = parseBirthday(member.birthday);
-
-      const teamMember = await tx.team_Members.upsert({
-        where: { google_email: member.email },
-        update: { name: member.name || null, birth_date, is_active: true },
-        create: { google_email: member.email, name: member.name || null, birth_date },
-      });
-
-      const editable = await tx.team_Member_Editables.upsert({
-        where: { team_member_id: teamMember.id },
-        update: editableData,
-        create: { team_member_id: teamMember.id, ...editableData },
-      });
-
-      await tx.team_Member_Items.deleteMany({
-        where: { team_member_editable_id: editable.id },
-      });
-      if (items.length) {
-        await tx.team_Member_Items.createMany({
-          data: items.map((it) => ({ ...it, team_member_editable_id: editable.id })),
-        });
-      }
-    }
-
-    await tx.team_Members.updateMany({
-      where: { google_email: { notIn: emails } },
-      data: { is_active: false },
-    });
   });
 }
