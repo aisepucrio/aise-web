@@ -6,19 +6,18 @@ import { motion } from "framer-motion";
 import { useRouter } from "next/navigation";
 import { InactiveMemberWrapper, TeamMemberListItem } from "@/components/ui";
 import { TeamMember } from "./membertype";
+import { generateSlug } from "@/components/main/lib/Utils";
 
 interface TeamCategoryColumnProps {
   position: string;
   members: TeamMember[];
   index: number;
-  generateSlug: (name: string) => string;
 }
 
 export const TeamCategoryColumn: React.FC<TeamCategoryColumnProps> = ({
   position,
   members,
   index,
-  generateSlug,
 }) => {
   const router = useRouter();
 

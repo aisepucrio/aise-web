@@ -49,7 +49,6 @@ export interface ResearchProject {
 export interface ResearchData {
   name: string;
   shortDescription: string;
-  description: string;
   longDescription?: string;
   imageUrl: string;
   duration: string;

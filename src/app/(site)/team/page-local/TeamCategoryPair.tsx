@@ -12,13 +12,11 @@ interface TeamCategoryPairProps {
     members: TeamMember[];
   }[];
   startIndex: number;
-  generateSlug: (name: string) => string;
 }
 
 export const TeamCategoryPair: React.FC<TeamCategoryPairProps> = ({
   categories,
   startIndex,
-  generateSlug,
 }) => {
   return (
     <motion.div
@@ -49,7 +47,6 @@ export const TeamCategoryPair: React.FC<TeamCategoryPairProps> = ({
               position={category.position}
               members={category.members}
               index={startIndex + idx}
-              generateSlug={generateSlug}
             />
           </Box>
         ))}

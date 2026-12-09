@@ -1,7 +1,7 @@
 "use client";
 
-import { useEffect, useState } from "react";
-import { Box, Container, Text, Loader, Center, Stack } from "@mantine/core";
+import { useMemo } from "react";
+import { Box, Container, Text, Center } from "@mantine/core";
 import { useMediaQuery } from "@mantine/hooks";
 import SectionWithHeader from "@/components/main/home/SectionWithHeader";
 import homeTexts from "@/../public/json/home.json";
@@ -18,64 +18,17 @@ export type Publication = {
   citation_number?: number;
 };
 
-type PublicationsResponse = {
-  publications: Publication[];
-};
-
-/* ========= Hook para carregar publicações premiadas ========= */
-
-const useAwardedPublications = () => {
-  const [publications, setPublications] = useState<Publication[]>([]);
-  const [isLoading, setIsLoading] = useState(true);
-  const [hasError, setHasError] = useState(false);
-
-  useEffect(() => {
-    let mounted = true;
-
-    const loadPublications = async () => {
-      try {
-        const res = await fetch("/api/publications", {
-          cache: "no-store",
-        });
-
-        if (!res.ok) {
-          throw new Error("Failed to load publications");
-        }
-
-        const data: PublicationsResponse = await res.json();
-
-        if (!mounted) return;
-
-        const awarded = (data.publications || []).filter(
-          (p) => typeof p.awards === "string" && p.awards.trim().length > 0,
-        );
-
-        setHasError(false);
-        setPublications(awarded);
-      } catch (err) {
-        if (!mounted) return;
-
-        setHasError(true);
-        setPublications([]);
-      } finally {
-        if (mounted) setIsLoading(false);
-      }
-    };
-
-    loadPublications();
-
-    return () => {
-      mounted = false;
-    };
-  }, []);
-
-  return { publications, isLoading, hasError };
-};
-
 /* ========= Seção de publicações premiadas no header ========= */
 
-export default function AwardedPublicationsHeaderSection() {
-  const { publications, isLoading, hasError } = useAwardedPublications();
+export default function AwardedPublicationsHeaderSection({
+  publications: allPublications,
+}: {
+  publications: Publication[];
+}) {
+  const publications = useMemo(
+    () => allPublications.filter((p) => p.awards?.trim()),
+    [allPublications],
+  );
   const isMobile = useMediaQuery("(max-width: 62em)");
 
   const hasPublications = publications.length > 0;
@@ -89,17 +42,7 @@ export default function AwardedPublicationsHeaderSection() {
       isMobile={isMobile}
     >
       <Container size="xl" style={{ padding: 0 }}>
-        {isLoading ? (
-          <Center h={200}>
-            <Loader size="lg" color="var(--primary)" />
-          </Center>
-        ) : hasError ? (
-          <Center h={200}>
-            <Stack gap={4} align="center">
-              <Text fw={600}>Error loading publications</Text>
-            </Stack>
-          </Center>
-        ) : !hasPublications ? (
+        {!hasPublications ? (
           <Center h={120}>
             <Text ta="center" c="dimmed" size="sm">
               No awards yet.

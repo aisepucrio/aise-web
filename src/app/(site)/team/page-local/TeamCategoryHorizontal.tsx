@@ -6,19 +6,18 @@ import { motion } from "framer-motion";
 import { useRouter } from "next/navigation";
 import { InactiveMemberWrapper, TeamMemberGridItem } from "@/components/ui";
 import { TeamMember } from "./membertype";
+import { generateSlug } from "@/components/main/lib/Utils";
 
 interface TeamCategoryHorizontalProps {
   position: string;
   members: TeamMember[];
   index: number;
-  generateSlug: (name: string) => string;
 }
 
 export const TeamCategoryHorizontal: React.FC<TeamCategoryHorizontalProps> = ({
   position,
   members,
   index,
-  generateSlug,
 }) => {
   const router = useRouter();
   // Centraliza quando há menos de 3 membros

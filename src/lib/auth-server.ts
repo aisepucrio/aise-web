@@ -6,6 +6,7 @@
 // visão pública).
 
 import { NextRequest, NextResponse } from "next/server";
+import { cookies } from "next/headers";
 import { OAuth2Client } from "google-auth-library";
 import { findUserByEmail, findUserById } from "@shared/db";
 import { SESSION_COOKIE, readSessionToken } from "@/lib/session";
@@ -62,19 +63,28 @@ export async function validateGoogleLogin(
   return { userId: user.id, email: user.email, role: user.role };
 }
 
-/** Resolves the current session from the request, or null if there isn't one. Only throws if SESSION_SECRET is missing. */
-export async function getSession(
-  request: NextRequest,
+async function sessionFromToken(
+  token: string | undefined,
 ): Promise<UserSession | null> {
   if (DEV_MODE) return DEV_SESSION;
 
-  const token = request.cookies.get(SESSION_COOKIE)?.value;
   const userId = token ? await readSessionToken(token) : null;
   if (userId === null) return null;
 
   // Excluído depois do login = sem sessão, mesmo com o token ainda válido.
   const user = await findUserById(userId);
   return user ? { userId: user.id, email: user.email, role: user.role } : null;
+}
+
+/** Resolves the current session from the request, or null if there isn't one. Only throws if SESSION_SECRET is missing. */
+export function getSession(request: NextRequest): Promise<UserSession | null> {
+  return sessionFromToken(request.cookies.get(SESSION_COOKIE)?.value);
+}
+
+/** Same as getSession, for Server Components (which have cookies(), not a request). */
+export async function getSessionFromCookies(): Promise<UserSession | null> {
+  const cookieStore = await cookies();
+  return sessionFromToken(cookieStore.get(SESSION_COOKIE)?.value);
 }
 
 /** Requires an authenticated session - returns it or throws 401. */
