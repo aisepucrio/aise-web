@@ -1,50 +1,31 @@
 import { NextRequest, NextResponse } from "next/server";
-import { validateUserAuth } from "@/lib/auth-server";
+import { authenticateWithGoogle } from "@/lib/auth-server";
+import { createSessionToken, setSessionCookie } from "@/lib/session-token";
 import { requireCSRF } from "@/lib/csrf-protection";
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
 
-const DEV_MODE = process.env.DEV_MODE === "true";
-
 /**
- * Verifica o ID token do Google e seta o cookie de sessão HttpOnly.
- * O cliente manda o token uma vez só; o servidor guarda ele no cookie.
+ * Login: verifica o ID token do Google (usado só aqui) e abre a sessão do
+ * app, guardando o nosso próprio token no cookie HttpOnly.
  */
 export async function POST(request: NextRequest) {
   try {
     requireCSRF(request);
     const { idToken } = await request.json();
 
-    if (DEV_MODE && idToken === "debug-token") {
-      const response = NextResponse.json({ email: "debug@localhost", role: "admin" });
-      response.cookies.set("auth-token", "debug-token", {
-        httpOnly: true,
-        secure: process.env.NODE_ENV === "production",
-        sameSite: "strict",
-        maxAge: 60 * 60 * 24 * 7,
-        path: "/",
-      });
-      return response;
-    }
-
-    if (!idToken) {
+    if (typeof idToken !== "string" || !idToken) {
       return NextResponse.json({ error: "ID token required" }, { status: 400 });
     }
 
-    const session = await validateUserAuth(idToken);
+    const session = await authenticateWithGoogle(idToken);
     if (!session) {
       return NextResponse.json({ error: "Invalid or unauthorized user" }, { status: 401 });
     }
 
     const response = NextResponse.json({ email: session.email, role: session.role });
-    response.cookies.set("auth-token", idToken, {
-      httpOnly: true,
-      secure: process.env.NODE_ENV === "production",
-      sameSite: "strict",
-      maxAge: 60 * 60 * 24 * 7, // 7 dias
-      path: "/",
-    });
+    setSessionCookie(response, await createSessionToken(session));
     return response;
   } catch (error: unknown) {
     if (error instanceof NextResponse) return error;

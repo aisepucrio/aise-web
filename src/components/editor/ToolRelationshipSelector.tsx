@@ -69,7 +69,7 @@ export default function ToolRelationshipSelector({
 
   const loadTools = async () => {
     try {
-      const res = await fetch("/api/tools");
+      const res = await fetch("/api/tools?scope=editor");
       if (!res.ok) throw new Error("Erro ao carregar tools");
 
       const data = await res.json();

@@ -1,7 +1,7 @@
 "use client";
 
 import { Container, Title, Text, Stack } from "@mantine/core";
-import { RequireAdmin } from "@/components/editor/AuthContext";
+import { RequireAdmin } from "@/components/auth/AuthContext";
 import BirthdayDownloadCard from "./BirthdayDownloadCard";
 
 export default function BirthdaysHomePage() {

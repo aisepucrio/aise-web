@@ -12,7 +12,7 @@ import {
   Alert,
 } from "@mantine/core";
 import { IconAlertCircle } from "@tabler/icons-react";
-import { useAuth } from "@/components/editor/AuthContext";
+import { useAuth } from "@/components/auth/AuthContext";
 
 declare global {
   interface Window {
@@ -29,7 +29,7 @@ export default function LoginPage() {
   // Redirect if already authenticated
   useEffect(() => {
     if (isAuthenticated) {
-      router.push("/editor");
+      router.replace("/");
     }
   }, [isAuthenticated, router]);
 
@@ -39,9 +39,8 @@ export default function LoginPage() {
     try {
       const success = await login(response.credential);
 
-      if (success) {
-        router.push("/editor");
-      } else {
+      // Sucesso: o efeito acima leva pra página inicial.
+      if (!success) {
         setError(
           "Falha na autenticação. Por favor, verifique se seu email está autorizado.",
         );
@@ -114,7 +113,7 @@ export default function LoginPage() {
                   marginBottom: 8,
                 }}
               >
-                AISE Web Editor
+                AISE Lab
               </Title>
               <Text size="sm" c="dimmed">
                 Entre com sua conta Google
@@ -134,7 +133,7 @@ export default function LoginPage() {
             <Box ref={googleButtonRef} style={{ minHeight: 40, width: "100%" }} />
 
             <Text size="xs" c="dimmed" ta="center">
-              Apenas membros autorizados do AISE Lab podem acessar este editor.
+              Apenas membros autorizados do AISE Lab podem entrar.
               <br />
               Contate seu administrador se precisar de acesso.
             </Text>

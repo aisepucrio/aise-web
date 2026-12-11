@@ -18,7 +18,7 @@ import ResearchesHomePage from "@/components/editor/home/ResearchesHomePage";
 import PublicationsHomePage from "@/components/editor/home/PublicationsHomePage";
 import ToolsHomePage from "@/components/editor/home/ToolsHomePage";
 import BirthdaysHomePage from "@/components/editor/home/birthdays/BirthdaysHomePage";
-import { RequireAuth, useAuth } from "@/components/editor/AuthContext";
+import { RequireAuth, useAuth } from "@/components/auth/AuthContext";
 
 export default function HomePage() {
   const { user, logout, isAdmin } = useAuth();

@@ -162,13 +162,89 @@ function emailEquals(email: string) {
   return { equals: email.trim(), mode: "insensitive" as const };
 }
 
-/** Papel de acesso ao editor, ou null se o email não está cadastrado. */
-export async function findUserRole(email: string): Promise<TeamRole | null> {
-  const row = await prisma.team_Members.findFirst({
+export interface UserAccess {
+  role: TeamRole;
+  /** Foto do perfil no time (Team_Member_Editables.imageUrl), se preenchida. */
+  imageUrl: string | null;
+}
+
+// No Gmail os pontos antes do @ não contam: "joao.silva@gmail.com" e
+// "joaosilva@gmail.com" são a mesma conta (o Google não deixa criar as duas).
+// Já o login do Google informa o email do jeito que a conta foi criada, então
+// um email cadastrado com outra pontuação (ex.: vindo da planilha) não bateria.
+// Só vale para Gmail: em outros domínios (ex.: da PUC) o ponto faz diferença.
+const GMAIL_DOMAINS = ["gmail.com", "googlemail.com"];
+
+/** Forma "sem pontos" de um email Gmail, para comparar; null se não for Gmail. */
+function gmailKey(email: string): string | null {
+  const [local, domain] = email.trim().toLowerCase().split("@");
+  if (!local || !domain || !GMAIL_DOMAINS.includes(domain)) return null;
+  return `${local.replace(/\./g, "")}@gmail.com`;
+}
+
+/**
+ * Acha o membro pelo email: primeiro exato (sem diferenciar maiúsculas); se
+ * não achar e for Gmail, ignorando os pontos. Se a busca sem pontos achar mais
+ * de um, não escolhe nenhum (ambíguo).
+ */
+async function findMemberByEmail(
+  email: string,
+): Promise<{ id: number; google_email: string } | null> {
+  const exact = await prisma.team_Members.findFirst({
     where: { google_email: emailEquals(email) },
-    select: { role: true },
+    select: { id: true, google_email: true },
   });
-  return row?.role ?? null;
+  if (exact) return exact;
+
+  const key = gmailKey(email);
+  if (!key) return null;
+  const candidates = await prisma.team_Members.findMany({
+    where: {
+      OR: GMAIL_DOMAINS.map((d) => ({
+        google_email: { endsWith: `@${d}`, mode: "insensitive" as const },
+      })),
+    },
+    select: { id: true, google_email: true },
+  });
+  const matches = candidates.filter((c) => gmailKey(c.google_email) === key);
+  return matches.length === 1 ? matches[0] : null;
+}
+
+/** Papel de acesso ao editor + foto do perfil, ou null se o email não está cadastrado. */
+export async function findUserAccess(email: string): Promise<UserAccess | null> {
+  const member = await findMemberByEmail(email);
+  if (!member) return null;
+  const row = await prisma.team_Members.findUnique({
+    where: { id: member.id },
+    select: { role: true, editable: { select: { imageUrl: true } } },
+  });
+  if (!row) return null;
+  return { role: row.role, imageUrl: row.editable?.imageUrl?.trim() || null };
+}
+
+/**
+ * Chamado no login, com o email que o Google confirmou: se o cadastro está
+ * com outra pontuação de Gmail, corrige para a forma do Google. Assim só os
+ * emails escritos diferente da conta mudam, e só quando o dono loga.
+ */
+export async function syncLoginEmail(googleEmail: string): Promise<void> {
+  const email = googleEmail.trim().toLowerCase();
+  const member = await findMemberByEmail(email);
+  if (!member || member.google_email.toLowerCase() === email) return;
+
+  const oldEmail = member.google_email;
+  await prisma.$transaction([
+    prisma.team_Members.update({
+      where: { id: member.id },
+      data: { google_email: email },
+    }),
+    // O email de contato é gravado igual ao de login (ver topo do arquivo).
+    prisma.team_Member_Editables.updateMany({
+      where: { team_member_id: member.id, contact_email: emailEquals(oldEmail) },
+      data: { contact_email: email },
+    }),
+  ]);
+  console.info(`Email de login do membro ${member.id} corrigido para a forma do Google`);
 }
 
 export async function listUsers(): Promise<TeamUser[]> {
@@ -192,10 +268,8 @@ export async function listUsers(): Promise<TeamUser[]> {
  */
 export async function createUser(email: string): Promise<boolean> {
   const normalized = email.trim().toLowerCase();
-  const existing = await prisma.team_Members.findFirst({
-    where: { google_email: emailEquals(normalized) },
-  });
-  if (existing) return false;
+  // Também conta como "já existe" o mesmo Gmail com outra pontuação.
+  if (await findMemberByEmail(normalized)) return false;
 
   await prisma.team_Members.create({
     data: {
@@ -241,9 +315,7 @@ export async function upsertTeamMember(
   const birth_date = parseBirthday(member.birthday);
 
   if (isNew) {
-    const existing = await prisma.team_Members.findUnique({
-      where: { google_email: member.email },
-    });
+    const existing = await findMemberByEmail(member.email);
     if (existing) {
       throw new Error("Já existe um membro cadastrado com este email");
     }

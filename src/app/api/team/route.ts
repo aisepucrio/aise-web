@@ -1,7 +1,7 @@
 import { NextRequest, NextResponse } from "next/server";
 import { listTeamMembers, upsertTeamMember } from "@shared/db";
 import { validateMemberBeforeUpdate } from "@/lib/validations";
-import { getSession, requireUser } from "@/lib/auth-server";
+import { getEditorSession, requireUser } from "@/lib/auth-server";
 import { requireCSRF } from "@/lib/csrf-protection";
 import { signContentImages } from "@/lib/sign-content-images";
 
@@ -9,13 +9,13 @@ export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
 
 // Rota compartilhada entre o site público e o editor:
-// - admin: todos os membros (inclusive inativos)
-// - usuário logado (não-admin): só o próprio registro (edição restrita ao
-//   próprio perfil, conforme WAIS17)
-// - sem sessão (site público): só os ativos
+// - site público (logado ou não): só os ativos
+// - editor (?scope=editor), admin: todos os membros (inclusive inativos)
+// - editor (?scope=editor), usuário comum: só o próprio registro (edição
+//   restrita ao próprio perfil, conforme WAIS17)
 export async function GET(request: NextRequest) {
   try {
-    const session = await getSession(request);
+    const session = await getEditorSession(request);
     const team = await listTeamMembers(
       session?.role === "admin"
         ? {}

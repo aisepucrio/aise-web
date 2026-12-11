@@ -6,6 +6,7 @@ import { Anchor, Box, Button, Divider, Drawer, Burger } from "@mantine/core";
 import { useDisclosure, useMediaQuery } from "@mantine/hooks";
 import { motion, useAnimation } from "framer-motion";
 import NavLinks from "./NavLinks";
+import UserMenu from "@/components/auth/UserMenu";
 import headerContent from "@/../public/json/header.json";
 import { usePathname } from "next/navigation";
 
@@ -13,7 +14,7 @@ type NavItem = { label: string; href: string };
 type HeaderProps = { items?: NavItem[] };
 
 /**
- * Header fixo: logo (esq), nav (centro), CTA (dir).
+ * Header fixo: logo (esq), nav (centro), CTA e usuário (dir).
  * - Home: transparente sobre o hero; fica branco após passar do hero.
  * - Mobile: permanece transparente na home enquanto o menu estiver FECHADO; ao abrir o Drawer, fica branco.
  */
@@ -162,27 +163,32 @@ export default function Header({ items = headerContent.items }: HeaderProps) {
               </Box>
             </nav>
 
-            {/* CTA (desktop) */}
-            <Box visibleFrom="md">
-              <Button
-                component={Link}
-                href={headerContent.cta.href}
-                size="sm"
-                style={{ backgroundColor: "var(--primary)", border: "none" }}
-              >
-                {headerContent.cta.text}
-              </Button>
-            </Box>
+            <Box style={{ display: "flex", alignItems: "center", gap: 12 }}>
+              {/* CTA (desktop) */}
+              <Box visibleFrom="md">
+                <Button
+                  component={Link}
+                  href={headerContent.cta.href}
+                  size="sm"
+                  style={{ backgroundColor: "var(--primary)", border: "none" }}
+                >
+                  {headerContent.cta.text}
+                </Button>
+              </Box>
 
-            {/* Burger (mobile) */}
-            <Box hiddenFrom="md">
-              <Burger
-                opened={opened}
-                onClick={toggle}
-                aria-label="Abrir menu"
-                aria-controls="mobile-nav"
-                aria-expanded={opened}
-              />
+              {/* Login / usuário */}
+              <UserMenu iconColor={linkColor} />
+
+              {/* Burger (mobile) */}
+              <Box hiddenFrom="md">
+                <Burger
+                  opened={opened}
+                  onClick={toggle}
+                  aria-label="Abrir menu"
+                  aria-controls="mobile-nav"
+                  aria-expanded={opened}
+                />
+              </Box>
             </Box>
           </Box>
         </Box>

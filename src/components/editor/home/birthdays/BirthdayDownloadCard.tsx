@@ -98,7 +98,7 @@ function downloadFile(filename: string, content: string) {
 export default function BirthdayDownloadCard() {
   const handleDownload = async () => {
     const response = await authFetchJson<{ team?: TeamMemberBirthday[] }>(
-      "/api/team",
+      "/api/team?scope=editor",
       { method: "GET" },
     );
 

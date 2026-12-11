@@ -17,7 +17,7 @@ import { TeamMemberListItem } from "@/components/ui";
 import { TeamMemberGridItem } from "@/components/ui";
 import { TeamMemberProfile } from "@/components/ui";
 import { authFetchJson } from "@/components/editor/lib/auth-fetch";
-import { RequireAuth, useAuth } from "@/components/editor/AuthContext";
+import { RequireAuth, useAuth } from "@/components/auth/AuthContext";
 import TeamFormEditor from "@/components/editor/edit-content/TeamFormEditor";
 import AdminRoleToggle from "@/components/editor/AdminRoleToggle";
 import DeleteUserButton from "@/components/editor/DeleteUserButton";
@@ -51,7 +51,7 @@ export default function EditContentPage() {
     apiEndpoint: "/api/team",
     exampleData: EXAMPLE_TEAM_MEMBER,
     fetchItem: async (id) => {
-      const data = await authFetchJson("/api/team");
+      const data = await authFetchJson("/api/team?scope=editor");
       const members = data.team || [];
       const member = members.find(
         (m: any) => m.email.toLowerCase() === id.toLowerCase(),

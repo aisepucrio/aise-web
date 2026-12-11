@@ -5,7 +5,7 @@ import { IconUserCircle, IconCheck, IconX } from "@tabler/icons-react";
 import { Button, Modal, Stack, TextInput, Group, Text } from "@mantine/core";
 import { notifications } from "@mantine/notifications";
 import GenericHomePage from "./GenericHomePage";
-import { useAuth } from "@/components/editor/AuthContext";
+import { useAuth } from "@/components/auth/AuthContext";
 import { authFetchJson } from "@/components/editor/lib/auth-fetch";
 
 interface MemberListItem {
@@ -79,7 +79,7 @@ export default function TeamHomePage() {
           )
         }
         additionalInstructions="Não é possível mudar o email pelo editor. Se o seu email estiver incorreto, contate um administrador."
-        apiEndpoint="/api/team"
+        apiEndpoint="/api/team?scope=editor"
         newItemValue="__NEW_MEMBER__"
         newItemLabel="+ Cadastrar novo membro"
         newItemRoute="/editor/edit-content/team/new"

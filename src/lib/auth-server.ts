@@ -1,12 +1,15 @@
-// Server-side auth: o Google só confirma QUEM é o usuário (ID token
-// verificado); O QUE ele pode fazer vem do banco (Team_Members.role). Usado
-// tanto pelas rotas exclusivas do editor quanto pelas rotas de conteúdo
-// compartilhadas (que usam getSession pra decidir entre a visão de admin e a
-// visão pública).
+// Server-side auth: o Google só confirma QUEM é o usuário, uma vez, no login.
+// Depois disso a sessão é o nosso próprio token (session-token.ts), e O QUE o
+// usuário pode fazer vem do banco (Team_Members.role) a cada requisição.
 
 import { NextRequest, NextResponse } from "next/server";
 import { OAuth2Client } from "google-auth-library";
-import { findUserRole } from "@shared/db";
+import { findUserAccess, syncLoginEmail } from "@shared/db";
+import {
+  SESSION_COOKIE,
+  verifySessionToken,
+  type SessionIdentity,
+} from "@/lib/session-token";
 
 const client = new OAuth2Client(process.env.GOOGLE_CLIENT_ID);
 
@@ -14,18 +17,17 @@ const DEV_MODE = process.env.DEV_MODE === "true";
 const DEV_SESSION: UserSession = {
   email: "debug@localhost",
   role: "admin",
-  emailVerified: true,
 };
 
-export interface UserSession {
-  email: string;
+export interface UserSession extends SessionIdentity {
   role: "user" | "admin";
-  emailVerified: boolean;
+  /** Foto do perfil no time (banco); a header usa esta antes da do Google. */
+  profileImageUrl?: string;
 }
 
 async function verifyGoogleToken(
   idToken: string,
-): Promise<{ email: string; emailVerified: boolean } | null> {
+): Promise<SessionIdentity | null> {
   try {
     const ticket = await client.verifyIdToken({
       idToken,
@@ -33,46 +35,59 @@ async function verifyGoogleToken(
     });
 
     const payload = ticket.getPayload();
-    if (!payload?.email) return null;
+    if (!payload?.email || !payload.email_verified) return null;
 
-    return {
-      email: payload.email,
-      emailVerified: Boolean(payload.email_verified),
-    };
+    return { email: payload.email.toLowerCase(), picture: payload.picture };
   } catch (error) {
     console.error("Falha na verificação do token:", error);
     return null;
   }
 }
 
-/** Validates a raw Google ID token and looks up the user's role in the database. */
-export async function validateUserAuth(
+async function withRole(
+  identity: SessionIdentity | null,
+): Promise<UserSession | null> {
+  if (!identity) return null;
+  const access = await findUserAccess(identity.email);
+  if (!access) return null;
+  return {
+    ...identity,
+    role: access.role,
+    profileImageUrl: access.imageUrl ?? undefined,
+  };
+}
+
+/** Login: valida o ID token do Google e confere se o email está cadastrado. */
+export async function authenticateWithGoogle(
   idToken: string,
 ): Promise<UserSession | null> {
-  if (!idToken) return null;
-
-  const googleData = await verifyGoogleToken(idToken);
-  if (!googleData || !googleData.emailVerified) return null;
-
-  const email = googleData.email.toLowerCase();
-  const role = await findUserRole(email);
-  if (!role) return null;
-
-  return { email, role, emailVerified: true };
+  const identity = await verifyGoogleToken(idToken);
+  if (!identity) return null;
+  // Cadastro com outra pontuação de Gmail passa a usar o email do Google.
+  await syncLoginEmail(identity.email);
+  return withRole(identity);
 }
 
-function getAuthToken(request: NextRequest): string | null {
-  return request.cookies.get("auth-token")?.value || null;
-}
-
-/** Resolves the current session from the request, or null if there isn't one. Never throws. */
+/** Resolves the current session from the request, or null if there isn't one. */
 export async function getSession(
   request: NextRequest,
 ): Promise<UserSession | null> {
   if (DEV_MODE) return DEV_SESSION;
 
-  const token = getAuthToken(request);
-  return token ? await validateUserAuth(token) : null;
+  const token = request.cookies.get(SESSION_COOKIE)?.value;
+  return token ? withRole(await verifySessionToken(token)) : null;
+}
+
+/**
+ * Sessão para as rotas de leitura compartilhadas com o site público: só conta
+ * quando o editor pede a visão dele (?scope=editor). Sem isso, quem está
+ * logado vê o site igual a qualquer visitante.
+ */
+export async function getEditorSession(
+  request: NextRequest,
+): Promise<UserSession | null> {
+  const isEditor = request.nextUrl.searchParams.get("scope") === "editor";
+  return isEditor ? getSession(request) : null;
 }
 
 /** Requires an authenticated session - returns it or throws 401. */
