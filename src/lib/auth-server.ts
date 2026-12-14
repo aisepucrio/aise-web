@@ -13,7 +13,10 @@ import {
 
 const client = new OAuth2Client(process.env.GOOGLE_CLIENT_ID);
 
-const DEV_MODE = process.env.DEV_MODE === "true";
+// Entra como admin sem login. Nunca vale em produção, mesmo se a variável
+// for configurada lá por engano.
+const DEV_MODE =
+  process.env.DEV_MODE === "true" && process.env.NODE_ENV !== "production";
 const DEV_SESSION: UserSession = {
   email: "debug@localhost",
   role: "admin",

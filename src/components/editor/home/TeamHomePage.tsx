@@ -80,11 +80,7 @@ export default function TeamHomePage() {
         }
         additionalInstructions="Não é possível mudar o próprio email pelo editor. Se o seu estiver incorreto, contate um administrador."
         apiEndpoint="/api/team?scope=editor"
-        newItemValue="__NEW_MEMBER__"
-        newItemLabel="+ Cadastrar novo membro"
-        newItemRoute="/editor/edit-content/team/new"
-        // Membro novo entra só pelo botão "Criar usuário" (WAIS19).
-        allowNew={false}
+        // Sem `newItem`: membro novo entra só pelo botão "Criar usuário" (WAIS19).
         mapResponseToItems={(data) => {
           const team: MemberListItem[] = data.team || [];
           return team

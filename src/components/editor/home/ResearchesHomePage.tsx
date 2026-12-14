@@ -17,9 +17,11 @@ export default function ResearchesHomePage() {
       selectLabel="Selecione uma linha de pesquisa"
       instructionText='Selecione uma linha de pesquisa na lista para editar suas informações, ou escolha "Criar nova research" para adicionar uma nova área de pesquisa.'
       apiEndpoint="/api/researches"
-      newItemValue="__NEW_RESEARCH__"
-      newItemLabel="+ Criar nova research"
-      newItemRoute="/editor/edit-content/researches/new-research"
+      newItem={{
+        value: "__NEW_RESEARCH__",
+        label: "+ Criar nova research",
+        route: "/editor/edit-content/researches/new-research",
+      }}
       mapResponseToItems={(data) => {
         const researchesList = data.researches || [];
         return researchesList.map((research: any) => ({

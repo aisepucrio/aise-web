@@ -68,8 +68,8 @@ const convertFromSheetFormat = (sheetData: any): ResearchData => {
     )
       ? sheetData.publication_relationships
       : [],
-    tool_relationships: Array.isArray(sheetData.tool_relationships)
-      ? sheetData.tool_relationships
+    tools_relationships: Array.isArray(sheetData.tools_relationships)
+      ? sheetData.tools_relationships
       : [],
   };
 };
@@ -170,8 +170,8 @@ export default function EditResearchPage() {
               }
             />
             <ToolRelationshipSelector
-              value={parsedData.tool_relationships || ""}
-              onChange={(val) => updateField("tool_relationships", val)}
+              value={parsedData.tools_relationships || ""}
+              onChange={(val) => updateField("tools_relationships", val)}
               label="Tool Relationships"
               tooltip={
                 <Text size="xs">

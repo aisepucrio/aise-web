@@ -23,8 +23,12 @@ export async function GET(request: NextRequest) {
           ? { email: session.email }
           : { onlyActive: true },
     );
+    // A data de nascimento é dado pessoal e o site não usa: só vai no editor.
+    const visible = session
+      ? team
+      : team.map((member) => ({ ...member, birthday: undefined }));
     return NextResponse.json(
-      { team: await signContentImages(team) },
+      { team: await signContentImages(visible) },
       { headers: { "Cache-Control": "no-store" } },
     );
   } catch (error: unknown) {

@@ -13,7 +13,7 @@ import {
   ReactNode,
   useCallback,
 } from "react";
-import { useRouter } from "next/navigation";
+import { usePathname, useRouter } from "next/navigation";
 
 // DEV MODE
 const DEV_MODE = process.env.NEXT_PUBLIC_DEV_MODE === "true";
@@ -144,10 +144,14 @@ export function useAuth() {
 export function RequireAuth({ children }: { children: ReactNode }) {
   const { isAuthenticated, loading } = useAuth();
   const router = useRouter();
+  const pathname = usePathname();
 
+  // Guarda a página pedida, pra voltar a ela depois do login.
   useEffect(() => {
-    if (!loading && !isAuthenticated) router.replace("/login");
-  }, [loading, isAuthenticated, router]);
+    if (!loading && !isAuthenticated) {
+      router.replace(`/login?next=${encodeURIComponent(pathname)}`);
+    }
+  }, [loading, isAuthenticated, router, pathname]);
 
   if (loading) return null;
   if (!isAuthenticated) return null;

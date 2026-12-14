@@ -207,20 +207,3 @@ export async function upsertResearch(research: LegacyResearch, isNew: boolean): 
     await syncResearchRelations(tx, row.id, research);
   });
 }
-
-/* ------------------------- Replace-all (publish do main) ------------------------- */
-
-/**
- * Usado pelo POST de /api/researches do apps/main. Diferente de Team/Tools:
- * Research_Areas não é referenciada como FK obrigatória por mais nada, então
- * apagar e recriar tudo (igual Publications) é seguro — não deixa órfãos.
- */
-export async function replaceResearches(researches: LegacyResearch[]): Promise<void> {
-  await prisma.$transaction(async (tx) => {
-    await tx.research_Areas.deleteMany({});
-    for (const research of researches) {
-      const row = await tx.research_Areas.create({ data: buildBaseData(research) });
-      await syncResearchRelations(tx, row.id, research);
-    }
-  });
-}

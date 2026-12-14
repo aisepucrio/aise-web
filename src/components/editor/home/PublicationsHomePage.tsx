@@ -67,7 +67,7 @@ export default function PublicationsHomePage() {
     loadPublications();
   }, []);
 
-  // Carrega publicações do Google Sheets
+  // Carrega publicações do banco
   const loadPublications = async () => {
     try {
       setLoading(true);
@@ -137,7 +137,7 @@ export default function PublicationsHomePage() {
     }
   };
 
-  // Salva alterações na planilha
+  // Salva alterações no banco
   const handleSave = async () => {
     setSaving(true);
     setMessage("");

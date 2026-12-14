@@ -11,7 +11,7 @@ do repositório.
    ```bash
    docker compose up -d
    ```
-3. Ter `DATABASE_URL` no `.env.local` da raiz (exemplo em `packages/db/.env.example`).
+3. Ter `DATABASE_URL` no `.env.local` da raiz (exemplo em `.env.example`).
 4. Criar as tabelas:
    ```bash
    npm run db:migrate
@@ -52,7 +52,7 @@ Só rode se a `V1_init` também estiver registrada em `_prisma_migrations`.
 ## Outros comandos
 
 ```bash
-npx prisma studio --schema=packages/db/prisma/schema.prisma   # ver/editar o banco
+npm run db:studio        # ver/editar o banco no navegador
 docker compose down      # para o banco (mantém os dados)
 docker compose down -v   # para o banco e APAGA os dados
 ```

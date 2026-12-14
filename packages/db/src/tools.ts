@@ -248,33 +248,3 @@ export async function upsertTool(tool: LegacyTool, isNew: boolean): Promise<void
     await syncToolRelations(tx, toolRow.id, tool);
   });
 }
-
-/* ------------------------- Replace-all (publish do main) ------------------------- */
-
-/**
- * Usado pelo POST de /api/tools do apps/main. Mesmo padrão do Team: upsert
- * por slug, e quem não está mais no payload vira is_active=false (não é
- * apagado — preserva relações existentes de outras entidades apontando pra
- * esse Tool).
- */
-export async function replaceTools(tools: LegacyTool[]): Promise<void> {
-  const slugs = tools.map((t) => t.id);
-
-  await prisma.$transaction(async (tx) => {
-    for (const tool of tools) {
-      const baseData = { ...buildBaseData(tool), is_active: true };
-      const existing = await tx.tools.findUnique({ where: { slug: tool.id } });
-
-      const toolRow = existing
-        ? await tx.tools.update({ where: { id: existing.id }, data: baseData })
-        : await tx.tools.create({ data: baseData });
-
-      await syncToolRelations(tx, toolRow.id, tool);
-    }
-
-    await tx.tools.updateMany({
-      where: { slug: { notIn: slugs } },
-      data: { is_active: false },
-    });
-  });
-}

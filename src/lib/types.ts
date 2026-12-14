@@ -44,7 +44,7 @@ export interface ResearchData {
   }>;
   team_relationships?: Array<{ name: string }>;
   publication_relationships?: string[];
-  tool_relationships?: string[];
+  tools_relationships?: string[];
 }
 
 export interface ToolData {

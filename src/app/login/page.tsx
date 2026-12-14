@@ -20,6 +20,12 @@ declare global {
   }
 }
 
+/** Quem caiu aqui ao abrir o editor volta pra ele; o resto vai pra home. */
+function getDestination(): string {
+  const next = new URLSearchParams(window.location.search).get("next");
+  return next && /^\/editor(\/|$)/.test(next) ? next : "/";
+}
+
 export default function LoginPage() {
   const router = useRouter();
   const { login, isAuthenticated } = useAuth();
@@ -29,7 +35,7 @@ export default function LoginPage() {
   // Redirect if already authenticated
   useEffect(() => {
     if (isAuthenticated) {
-      router.replace("/");
+      router.replace(getDestination());
     }
   }, [isAuthenticated, router]);
 
@@ -39,7 +45,7 @@ export default function LoginPage() {
     try {
       const success = await login(response.credential);
 
-      // Sucesso: o efeito acima leva pra página inicial.
+      // Sucesso: o efeito acima leva pra página certa.
       if (!success) {
         setError(
           "Falha na autenticação. Por favor, verifique se seu email está autorizado.",

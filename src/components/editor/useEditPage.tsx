@@ -11,6 +11,23 @@ import { notifications } from "@mantine/notifications";
 import { IconCheck, IconX } from "@tabler/icons-react";
 import { authFetchJson } from "@/components/editor/lib/auth-fetch";
 
+const SESSION_EXPIRED_ID = "session-expired";
+
+/** Avisa (uma vez só) que a sessão venceu; retorna false se o erro for outro. */
+function notifySessionExpired(error: unknown): boolean {
+  if ((error as { status?: number })?.status !== 401) return false;
+  notifications.show({
+    id: SESSION_EXPIRED_ID,
+    title: "Sua sessão venceu",
+    message:
+      "As alterações não estão sendo salvas. Não feche esta página: entre de novo pelo site em outra aba, volte aqui e clique em salvar.",
+    color: "red",
+    icon: <IconX />,
+    autoClose: false,
+  });
+  return true;
+}
+
 export interface UseEditPageOptions<T> {
   /** ID do item sendo editado (email, tool id, research id) */
   itemId: string;
@@ -259,6 +276,7 @@ export function useEditPage<T>({
       });
 
       setLastSaved(new Date());
+      notifications.hide(SESSION_EXPIRED_ID);
       notifications.show({
         title: "Salvo automaticamente",
         message: ``,
@@ -268,7 +286,8 @@ export function useEditPage<T>({
       });
     } catch (error) {
       console.error("Erro no autosave:", error);
-      // Não mostra erro para não incomodar o usuário
+      // Outros erros não são mostrados para não incomodar o usuário
+      notifySessionExpired(error);
     } finally {
       setIsAutoSaving(false);
     }
@@ -315,6 +334,7 @@ export function useEditPage<T>({
       const now = new Date();
       setLastSaved(now);
       setLastManualSave(now);
+      notifications.hide(SESSION_EXPIRED_ID);
       notifications.show({
         title: "Sucesso!",
         message: result.message || `${itemType} salvo com sucesso`,
@@ -326,13 +346,13 @@ export function useEditPage<T>({
       // para abrir a URL correta (inclusive quando o email foi alterado).
       if (getItemUrl) {
         const newUrl = getItemUrl(parsedData);
-        console.log(`[useEditPage] Redirecionando item para: ${newUrl}`);
         router.push(newUrl);
       } else if (isNewItem) {
         setIsNewItem(false);
       }
     } catch (error) {
       console.error("Erro ao salvar:", error);
+      if (notifySessionExpired(error)) return;
       notifications.show({
         title: "Erro",
         message:
