@@ -160,6 +160,12 @@ export async function listTeamMembers(
   return rows.filter((r): r is MemberWithRelations & { editable: NonNullable<MemberWithRelations["editable"]> } => !!r.editable).map(toLegacy);
 }
 
+/** Dados que podem sair do servidor nas páginas públicas e na API do site. */
+export async function listPublicTeamMembers(isAdmin: boolean) {
+  const members = await listTeamMembers(isAdmin ? { onlyCompleted: true } : { onlyActive: true });
+  return members.map(({ birthday: _birthday, ...profile }) => profile);
+}
+
 /* --------------------------- Usuários / acesso (WAIS19) --------------------------- */
 // Team_Members é a fonte de autorização do editor: ter um registro aqui é o
 // que permite logar, e `role` define admin/user (substitui a aba "Login" da

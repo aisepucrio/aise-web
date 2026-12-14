@@ -8,7 +8,7 @@ import { cache } from "react";
 import {
   listPublications,
   listResearches,
-  listTeamMembers,
+  listPublicTeamMembers,
   listTools,
 } from "@shared/db";
 import { getSessionFromCookies } from "@/lib/auth-server";
@@ -17,9 +17,7 @@ import { signContentImages } from "@/lib/sign-content-images";
 /** Membros ativos; admin também vê os inativos, que o site marca como tal. */
 export const getSiteTeam = cache(async () => {
   const session = await getSessionFromCookies();
-  const team = await listTeamMembers(
-    session?.role === "admin" ? { onlyCompleted: true } : { onlyActive: true },
-  );
+  const team = await listPublicTeamMembers(session?.role === "admin");
   return signContentImages(team);
 });
 

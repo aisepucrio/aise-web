@@ -1,5 +1,5 @@
 import { NextRequest, NextResponse } from "next/server";
-import { listTeamMembers, normalizeEmail, upsertTeamMember } from "@shared/db";
+import { listPublicTeamMembers, listTeamMembers, normalizeEmail, upsertTeamMember } from "@shared/db";
 import { validateMemberBeforeUpdate } from "@/lib/validations";
 import { getSession, requireUser } from "@/lib/auth-server";
 import { requireCSRF } from "@/lib/csrf-protection";
@@ -15,26 +15,17 @@ export const dynamic = "force-dynamic";
 // - site público sem admin (logado ou não): só os ativos
 export async function GET(request: NextRequest) {
   try {
-    const session = await getSession(request);
-    const isEditorScope = request.nextUrl.searchParams.get("scope") === "editor";
-    const isAdmin = session?.role === "admin";
-
-    let filter: Parameters<typeof listTeamMembers>[0] = { onlyActive: true };
-    if (isEditorScope && isAdmin) {
-      filter = {};
-    } else if (isEditorScope && session) {
-      filter = { email: session.email };
-    } else if (isAdmin) {
-      filter = { onlyCompleted: true };
-    }
-
-    const team = await listTeamMembers(filter);
-    const visible = isEditorScope && session ? team : team.map(member => ({ ...member, birthday: undefined }));
+    const isEditor = request.nextUrl.searchParams.get("scope") === "editor";
+    const session = isEditor ? await requireUser(request) : await getSession(request);
+    const team = isEditor && session
+      ? await listTeamMembers(session.role === "admin" ? {} : { email: session.email })
+      : await listPublicTeamMembers(session?.role === "admin");
     return NextResponse.json(
-      { team: await signContentImages(visible) },
+      { team: await signContentImages(team) },
       { headers: { "Cache-Control": "no-store" } },
     );
   } catch (error: unknown) {
+    if (error instanceof NextResponse) return error;
     console.error("Error reading team:", error);
     return NextResponse.json({ error: "Team data not found" }, { status: 500 });
   }
