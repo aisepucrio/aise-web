@@ -32,7 +32,7 @@ export interface LegacyResearch {
   longDescription: string;
   highlightImageUrl: string;
   duration: string;
-  projects?: Array<{ name: string; imageUrl: string; description: string }>;
+  projects?: Array<{ id?: number; name: string; imageUrl: string; description: string }>;
   team_relationships?: Array<{ name: string; roles: string[] }>;
   publication_relationships?: string[];
   tools_relationships?: string[];
@@ -84,6 +84,7 @@ function toLegacy(row: ResearchWithRelations): LegacyResearch {
     projects: [...row.projects]
       .sort((a, b) => (a.position ?? 0) - (b.position ?? 0))
       .map((p) => ({
+        id: p.id,
         name: p.name ?? "",
         imageUrl: p.imageUrl ?? "",
         description: p.description ?? "",
@@ -135,16 +136,37 @@ async function syncResearchRelations(
   researchAreaId: number,
   research: LegacyResearch,
 ): Promise<void> {
-  // Projects
-  await tx.research_Projects.deleteMany({ where: { research_area_id: researchAreaId } });
-  const projects = (research.projects || []).map((p, position) => ({
-    name: p.name || null,
-    imageUrl: p.imageUrl || null,
-    description: p.description || null,
-    position,
-    research_area_id: researchAreaId,
-  }));
-  if (projects.length) await tx.research_Projects.createMany({ data: projects });
+  const projects = research.projects ?? [];
+  const existing = await tx.research_Projects.findMany({
+    where: { research_area_id: researchAreaId },
+    orderBy: { position: "asc" },
+    select: { id: true, name: true },
+  });
+  const remaining = new Map(existing.map(project => [project.id, project]));
+  const explicitIds = new Set(projects.map(project => project.id));
+
+  for (const [position, project] of projects.entries()) {
+    // Formulários anteriores aos IDs e projetos recém-adicionados vêm só com o nome.
+    const previous = project.id === undefined
+      ? existing.find(row => remaining.has(row.id) && !explicitIds.has(row.id) && row.name === project.name)
+      : remaining.get(project.id);
+    if (project.id !== undefined && !previous) {
+      throw new Error("Projeto inválido ou repetido nesta pesquisa");
+    }
+    const data = {
+      name: project.name || null,
+      imageUrl: project.imageUrl || null,
+      description: project.description || null,
+      position,
+    };
+    if (previous) {
+      await tx.research_Projects.update({ where: { id: previous.id }, data });
+      remaining.delete(previous.id);
+    } else {
+      await tx.research_Projects.create({ data: { ...data, research_area_id: researchAreaId } });
+    }
+  }
+  await tx.research_Projects.deleteMany({ where: { id: { in: [...remaining.keys()] } } });
 
   // Team relationships (por nome; uma linha por role)
   await tx.research_Areas_Team_Members.deleteMany({ where: { research_area_id: researchAreaId } });

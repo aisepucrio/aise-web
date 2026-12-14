@@ -38,6 +38,7 @@ export interface ResearchData {
   highlightImageUrl: string;
   duration: string;
   projects?: Array<{
+    id?: number;
     name: string;
     imageUrl: string;
     description: string;
