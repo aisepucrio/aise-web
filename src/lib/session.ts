@@ -9,16 +9,16 @@ import type { NextResponse } from "next/server";
 
 export const SESSION_COOKIE = "auth-token";
 
+const MIN_SECRET_LENGTH = 32;
 const SESSION_DAYS = 30;
 const SESSION_MAX_AGE_SECONDS = SESSION_DAYS * 24 * 60 * 60;
 
 function getSecretKey(): Uint8Array {
   const secret = process.env.SESSION_SECRET || process.env.JWT_SECRET;
-  if (!process.env.SESSION_SECRET && secret && secret.length < 32) {
-    throw new Error("JWT_SECRET precisa ter pelo menos 32 caracteres");
-  }
-  if (!secret) {
-    throw new Error("SESSION_SECRET não configurado");
+  if (!secret || secret.length < MIN_SECRET_LENGTH) {
+    throw new Error(
+      `A chave de sessão (SESSION_SECRET ou JWT_SECRET) precisa ter pelo menos ${MIN_SECRET_LENGTH} caracteres`,
+    );
   }
   return new TextEncoder().encode(secret);
 }
@@ -68,7 +68,7 @@ export async function setSessionCookie(
 /** Cookies de 24h emitidos antes da unificação são renovados no formato novo. */
 export async function readPreviousSession(token: string) {
   const secret = process.env.JWT_SECRET;
-  if (!secret || secret.length < 32) return null;
+  if (!secret || secret.length < MIN_SECRET_LENGTH) return null;
   try {
     const { payload } = await jwtVerify(token, new TextEncoder().encode(secret), {
       algorithms: ["HS256"],
