@@ -1,6 +1,4 @@
-import { randomUUID } from "node:crypto";
-import { PutObjectCommand, S3Client } from "@aws-sdk/client-s3";
-import { getSignedImageUrl } from "@shared/s3-images";
+import { uploadJpeg } from "@shared/s3-images";
 import { NextRequest, NextResponse } from "next/server";
 import sharp from "sharp";
 import { requireUser } from "@/lib/auth-server";
@@ -57,45 +55,11 @@ export async function POST(request: NextRequest) {
       .jpeg({ quality: 82, mozjpeg: true, progressive: true })
       .toBuffer();
 
-    const bucket = getRequiredEnv("S3_BUCKET");
-    const objectKey = `images/${randomUUID()}.jpg`;
-
-    await createS3Client().send(
-      new PutObjectCommand({
-        Bucket: bucket,
-        Key: objectKey,
-        Body: compressedBuffer,
-        ContentType: "image/jpeg",
-        ContentDisposition: "inline",
-        CacheControl: "public, max-age=31536000, immutable",
-      }),
-    );
-
-    return NextResponse.json({
-      success: true,
-      imageUrl: await getSignedImageUrl(objectKey),
-    });
+    const imageUrl = await uploadJpeg(compressedBuffer);
+    return NextResponse.json({ success: true, imageUrl });
   } catch (error: unknown) {
     if (error instanceof NextResponse) return error;
     const message = error instanceof Error ? error.message : "Falha ao processar upload da imagem.";
     return NextResponse.json({ success: false, error: message }, { status: 400 });
   }
-}
-
-function getRequiredEnv(name: string): string {
-  const value = process.env[name];
-  if (!value) throw new Error(`Variável de ambiente ausente: ${name}.`);
-  return value;
-}
-
-function createS3Client(): S3Client {
-  return new S3Client({
-    endpoint: getRequiredEnv("S3_ENDPOINT"),
-    region: process.env.S3_REGION ?? "garage",
-    forcePathStyle: true,
-    credentials: {
-      accessKeyId: getRequiredEnv("S3_ACCESS_KEY_ID"),
-      secretAccessKey: getRequiredEnv("S3_SECRET_ACCESS_KEY"),
-    },
-  });
 }

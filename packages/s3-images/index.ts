@@ -1,5 +1,6 @@
 import "server-only";
-import { GetObjectCommand, S3Client } from "@aws-sdk/client-s3";
+import { randomUUID } from "node:crypto";
+import { GetObjectCommand, PutObjectCommand, S3Client } from "@aws-sdk/client-s3";
 import { getSignedUrl } from "@aws-sdk/s3-request-presigner";
 
 const EXPIRES_IN_SECONDS = 300;
@@ -80,6 +81,19 @@ function signObjectKey(objectKey: string): Promise<string> {
     new GetObjectCommand({ Bucket: bucket, Key: objectKey }),
     { expiresIn: EXPIRES_IN_SECONDS },
   );
+}
+
+export async function uploadJpeg(image: Buffer): Promise<string> {
+  const objectKey = `images/${randomUUID()}.jpg`;
+  await getClient().send(new PutObjectCommand({
+    Bucket: getConfig().bucket,
+    Key: objectKey,
+    Body: image,
+    ContentType: "image/jpeg",
+    ContentDisposition: "inline",
+    CacheControl: "public, max-age=31536000, immutable",
+  }));
+  return signObjectKey(objectKey);
 }
 
 export async function getSignedImageUrl(objectKey: string): Promise<string> {
