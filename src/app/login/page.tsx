@@ -20,10 +20,22 @@ declare global {
   }
 }
 
-/** Quem caiu aqui ao abrir o editor volta pra ele; o resto vai pra home. */
+/** Página em que a pessoa estava antes do login (?next=); sem ela, a home. */
 function getDestination(): string {
   const next = new URLSearchParams(window.location.search).get("next");
-  return next && /^\/editor(\/|$)/.test(next) ? next : "/";
+  if (!next) return "/";
+  try {
+    // Só caminhos do próprio site: um link com endereço de fora não pode usar
+    // o nosso login para levar a pessoa a outro lugar.
+    const url = new URL(next, window.location.origin);
+    const isOurs =
+      url.origin === window.location.origin &&
+      !url.pathname.startsWith("//") && // "//site.com" também é endereço de fora
+      url.pathname !== "/login";
+    return isOurs ? url.pathname + url.search : "/";
+  } catch {
+    return "/";
+  }
 }
 
 export default function LoginPage() {
