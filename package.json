@@ -11,6 +11,8 @@
     "start": "next start",
     "lint": "eslint",
     "db:import-login": "node --env-file-if-exists=.env.local packages/db/scripts/import-login-sheet.mjs",
+    "db:new-migration": "node --env-file-if-exists=.env.local packages/db/scripts/new-migration.mjs",
+    "db:migrate": "node --env-file-if-exists=.env.local node_modules/prisma/build/index.js migrate deploy --schema=packages/db/prisma/schema.prisma",
     "postinstall": "prisma generate --schema=packages/db/prisma/schema.prisma"
   },
   "dependencies": {
