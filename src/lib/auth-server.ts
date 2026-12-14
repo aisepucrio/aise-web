@@ -12,7 +12,8 @@ import {
   readPreviousSession,
 } from "@/lib/session";
 
-const client = new OAuth2Client(process.env.GOOGLE_CLIENT_ID);
+const googleClientId = process.env.GOOGLE_CLIENT_ID?.trim();
+const client = new OAuth2Client(googleClientId);
 
 // Entra como admin sem login. Nunca vale em produção, mesmo se a variável
 // for configurada lá por engano.
@@ -41,10 +42,12 @@ export interface UserSession extends SessionIdentity {
 async function verifyGoogleToken(
   idToken: string,
 ): Promise<SessionIdentity | null> {
+  if (!googleClientId) throw new Error("GOOGLE_CLIENT_ID não configurado");
+
   try {
     const ticket = await client.verifyIdToken({
       idToken,
-      audience: process.env.GOOGLE_CLIENT_ID,
+      audience: googleClientId,
     });
 
     const payload = ticket.getPayload();
