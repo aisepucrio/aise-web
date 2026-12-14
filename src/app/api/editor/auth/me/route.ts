@@ -1,9 +1,25 @@
 import { NextRequest, NextResponse } from "next/server";
-import { getSession } from "@/lib/auth-server";
+import { getSignedImageUrl } from "@shared/s3-images";
+import { getSession, type UserSession } from "@/lib/auth-server";
 import { SESSION_COOKIE } from "@/lib/session-token";
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
+
+/**
+ * Foto do perfil do time; se não tiver, a da conta Google. A do perfil fica no
+ * S3 com link que expira em minutos, então é assinada de novo a cada chamada
+ * (como em /api/team). Falha na foto não pode derrubar a sessão.
+ */
+async function getPicture(session: UserSession): Promise<string | undefined> {
+  if (!session.profileImageUrl) return session.picture;
+  try {
+    return await getSignedImageUrl(session.profileImageUrl);
+  } catch (error) {
+    console.error("Erro ao assinar a foto do perfil:", error);
+    return session.picture;
+  }
+}
 
 /**
  * Retorna o usuário da sessão atual, ou `user: null` se não houver. Não ter
@@ -18,8 +34,7 @@ export async function GET(request: NextRequest) {
         user: session && {
           email: session.email,
           role: session.role,
-          // Foto do perfil do time; se ainda não tiver, a da conta Google.
-          picture: session.profileImageUrl ?? session.picture,
+          picture: await getPicture(session),
         },
       },
       { headers: { "Cache-Control": "no-store" } },
