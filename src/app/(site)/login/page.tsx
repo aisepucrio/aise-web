@@ -131,7 +131,7 @@ export default function LoginPage() {
                   marginBottom: 8,
                 }}
               >
-                AISE Lab
+                Entrar no AISE
               </Title>
               <Text size="sm" c="dimmed">
                 Entre com sua conta Google
@@ -154,6 +154,8 @@ export default function LoginPage() {
               Apenas membros autorizados do AISE Lab podem entrar.
               <br />
               Contate seu administrador se precisar de acesso.
+              <br />
+              Depois do login você volta para a página em que estava.
             </Text>
           </Stack>
         </Paper>

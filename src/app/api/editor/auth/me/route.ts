@@ -34,6 +34,7 @@ export async function GET(request: NextRequest) {
         user: session && {
           email: session.email,
           role: session.role,
+          name: session.name,
           picture: await getPicture(session),
         },
       },

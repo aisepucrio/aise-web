@@ -24,6 +24,8 @@ const DEV_SESSION: UserSession = {
 
 export interface UserSession extends SessionIdentity {
   role: "user" | "admin";
+  /** Nome do perfil no time, se já preenchido. */
+  name?: string;
   /** Foto do perfil no time (banco); a header usa esta antes da do Google. */
   profileImageUrl?: string;
 }
@@ -56,6 +58,7 @@ async function withRole(
   return {
     ...identity,
     role: access.role,
+    name: access.name ?? undefined,
     profileImageUrl: access.imageUrl ?? undefined,
   };
 }

@@ -164,6 +164,8 @@ function emailEquals(email: string) {
 
 export interface UserAccess {
   role: TeamRole;
+  /** Nome do perfil; null enquanto a pessoa não preencheu. */
+  name: string | null;
   /** Foto do perfil no time (Team_Member_Editables.imageUrl), se preenchida. */
   imageUrl: string | null;
 }
@@ -210,16 +212,20 @@ async function findMemberByEmail(
   return matches.length === 1 ? matches[0] : null;
 }
 
-/** Papel de acesso ao editor + foto do perfil, ou null se o email não está cadastrado. */
+/** Papel de acesso ao editor + nome e foto do perfil, ou null se o email não está cadastrado. */
 export async function findUserAccess(email: string): Promise<UserAccess | null> {
   const member = await findMemberByEmail(email);
   if (!member) return null;
   const row = await prisma.team_Members.findUnique({
     where: { id: member.id },
-    select: { role: true, editable: { select: { imageUrl: true } } },
+    select: { role: true, name: true, editable: { select: { imageUrl: true } } },
   });
   if (!row) return null;
-  return { role: row.role, imageUrl: row.editable?.imageUrl?.trim() || null };
+  return {
+    role: row.role,
+    name: row.name?.trim() || null,
+    imageUrl: row.editable?.imageUrl?.trim() || null,
+  };
 }
 
 /**

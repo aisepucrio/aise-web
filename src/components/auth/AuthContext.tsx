@@ -21,6 +21,8 @@ const DEV_MODE = process.env.NEXT_PUBLIC_DEV_MODE === "true";
 interface User {
   email: string;
   role: "user" | "admin";
+  /** Nome do perfil no time, se já preenchido. */
+  name?: string;
   /** Foto do perfil no time; se não tiver, a da conta Google. */
   picture?: string;
 }
