@@ -331,11 +331,15 @@ export async function upsertTeamMember(
     return;
   }
 
-  const existing = await prisma.team_Members.findUnique({
-    where: { google_email: originalEmail },
+  const existing = await prisma.team_Members.findFirst({
+    where: { google_email: emailEquals(originalEmail) },
   });
   if (!existing) {
     throw new Error("Membro não encontrado para atualização");
+  }
+  const sameEmail = await findMemberByEmail(member.email);
+  if (sameEmail && sameEmail.id !== existing.id) {
+    throw new Error("Já existe um membro cadastrado com este email");
   }
 
   await prisma.$transaction(async (tx) => {

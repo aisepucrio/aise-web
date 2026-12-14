@@ -263,7 +263,7 @@ export function validateMemberEmailUnchanged(
 ): ValidationResult {
   const routeEmail = decodeURIComponent(originalEmail);
   return validateImmutableField(
-    data.email,
+    data.email ?? "",
     routeEmail,
     "Email",
     "um perfil existente"

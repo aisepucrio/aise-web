@@ -9,6 +9,7 @@ import { Center, Text, Stack, Box, Divider } from "@mantine/core";
 import { EXAMPLE_TEAM_MEMBER } from "@/lib/examples";
 import {
   validateMemberData,
+  validateMemberEmailUnchanged,
 } from "@/lib/validations";
 import { useEditPage } from "@/components/editor/useEditPage";
 import { EditPageLayout } from "@/components/editor/EditPageLayout";
@@ -25,7 +26,10 @@ import DeleteUserButton from "@/components/editor/DeleteUserButton";
 export default function EditContentPage() {
   const params = useParams();
   const personId = decodeURIComponent(params?.personid as string);
-  const { isAdmin } = useAuth();
+  const { isAdmin, user } = useAuth();
+  // O email do perfil é o mesmo do login: ninguém troca o próprio, só um admin
+  // corrige o de outra pessoa (o servidor aplica a mesma regra).
+  const isOwnProfile = user?.email.toLowerCase() === personId.toLowerCase();
 
   const {
     jsonText,
@@ -59,9 +63,15 @@ export default function EditContentPage() {
       return member || null;
     },
     validate: validateMemberData,
+    validateExisting: (data, id) =>
+      isOwnProfile
+        ? validateMemberEmailUnchanged(data, id)
+        : { valid: true, errors: [] },
+    requiresManualSave: (data, id) =>
+      data.email.trim().toLowerCase() !== id.toLowerCase(),
     isNewItemId: (id) => id === "new" || !id || id === "undefined",
     getItemUrl: (data) =>
-      `/editor/edit-content/team/${encodeURIComponent(data.email)}`,
+      `/editor/edit-content/team/${encodeURIComponent(data.email.trim().toLowerCase())}`,
   });
 
   return (
@@ -92,7 +102,11 @@ export default function EditContentPage() {
             <Stack gap="md">
               {isAdmin && !isNewItem && <AdminRoleToggle email={personId} />}
               {isAdmin && !isNewItem && <DeleteUserButton email={personId} />}
-              <TeamFormEditor data={parsedData} onChange={updateField} />
+              <TeamFormEditor
+                data={parsedData}
+                onChange={updateField}
+                emailLocked={!isNewItem && isOwnProfile}
+              />
             </Stack>
           ) : null
         }

@@ -36,6 +36,9 @@ export interface UseEditPageOptions<T> {
     itemId: string,
   ) => { valid: boolean; errors: string[] };
 
+  /** Mudanças que só podem ser salvas pelo botão, nunca pelo autosave */
+  requiresManualSave?: (data: T, itemId: string) => boolean;
+
   /** Indica se é um novo item baseado no ID */
   isNewItemId?: (itemId: string) => boolean;
 
@@ -77,6 +80,7 @@ export function useEditPage<T>({
   fetchItem,
   validate,
   validateExisting,
+  requiresManualSave,
   isNewItemId = (id) => id === "new" || id.startsWith("new-"),
   getItemUrl,
 }: UseEditPageOptions<T>): UseEditPageReturn<T> {
@@ -227,6 +231,7 @@ export function useEditPage<T>({
     if (!parsedData || !validation.valid || isNewItem) {
       return; // Não faz autosave se dados inválidos ou item novo
     }
+    if (requiresManualSave?.(parsedData, itemId)) return;
 
     // Verifica se passaram pelo menos 10 segundos desde o último save manual
     if (lastManualSave) {

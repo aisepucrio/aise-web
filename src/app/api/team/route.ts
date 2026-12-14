@@ -39,9 +39,14 @@ export async function POST(request: NextRequest) {
     const session = await requireUser(request);
 
     const data = await request.json();
-    const member = data.member || data;
+    const body = data?.member || data;
+    if (typeof body?.email !== "string" || !body.email.trim()) {
+      return NextResponse.json({ error: "Email obrigatório" }, { status: 400 });
+    }
+    const member = { ...body, email: body.email.trim().toLowerCase() };
     const isNew = data.isNew === true;
-    const originalEmail = data.originalItemId || member.email;
+    const originalEmail = String(data.originalItemId || member.email).trim();
+    const isOwnProfile = originalEmail.toLowerCase() === session.email.toLowerCase();
 
     // WAIS17: backend valida a identidade real da sessão (nunca confia em
     // email vindo do corpo da requisição) antes de aceitar a escrita.
@@ -52,12 +57,24 @@ export async function POST(request: NextRequest) {
           { status: 403 },
         );
       }
-      if (originalEmail.toLowerCase() !== session.email.toLowerCase()) {
+      if (!isOwnProfile) {
         return NextResponse.json(
           { error: "Você só pode editar o seu próprio perfil" },
           { status: 403 },
         );
       }
+    }
+
+    // O email do perfil é o mesmo do login: trocar o próprio tiraria o acesso
+    // da pessoa. Um admin pode corrigir o email de outra pessoa.
+    if (!isNew && isOwnProfile && member.email !== originalEmail.toLowerCase()) {
+      return NextResponse.json(
+        {
+          error:
+            "Você não pode mudar o próprio email, porque é com ele que você entra no editor. Peça a outro administrador.",
+        },
+        { status: 403 },
+      );
     }
 
     const validation = validateMemberBeforeUpdate(member);
