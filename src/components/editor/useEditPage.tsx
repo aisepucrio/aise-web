@@ -11,6 +11,23 @@ import { notifications } from "@mantine/notifications";
 import { IconCheck, IconX } from "@tabler/icons-react";
 import { authFetchJson } from "@/components/editor/lib/auth-fetch";
 
+const SESSION_EXPIRED_ID = "session-expired";
+
+/** Avisa (uma vez só) que a sessão venceu; retorna false se o erro for outro. */
+function notifySessionExpired(error: unknown): boolean {
+  if ((error as { status?: number })?.status !== 401) return false;
+  notifications.show({
+    id: SESSION_EXPIRED_ID,
+    title: "Sua sessão venceu",
+    message:
+      "As alterações não estão sendo salvas. Não feche esta página: entre de novo pelo site em outra aba, volte aqui e clique em salvar.",
+    color: "red",
+    icon: <IconX />,
+    autoClose: false,
+  });
+  return true;
+}
+
 // Salva sozinho depois que o usuário passa esse tempo sem editar.
 const AUTOSAVE_DELAY_MS = 8000;
 
@@ -194,6 +211,7 @@ export function useEditPage<T>({
       });
 
       // O que foi digitado durante o envio continua pendente.
+      notifications.hide(SESSION_EXPIRED_ID);
       setSavedText(sentText);
       setLastSaved(new Date());
 
@@ -212,6 +230,7 @@ export function useEditPage<T>({
         }
       }
     } catch (error) {
+      if (notifySessionExpired(error)) return;
       notifications.show({
         title: isAutosave ? "Erro no salvamento automático" : "Erro",
         message:

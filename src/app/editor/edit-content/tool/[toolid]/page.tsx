@@ -105,7 +105,7 @@ export default function EditToolPage() {
     apiEndpoint: "/api/tools",
     exampleData: EXAMPLE_TOOL as any,
     fetchItem: async (id) => {
-      const data = await authFetchJson("/api/tools");
+      const data = await authFetchJson("/api/tools?scope=editor");
       const tools = data.tools || [];
       const tool = tools.find((t: any) => t.id === id);
       return tool ? convertFromSheetFormat(tool) : null;

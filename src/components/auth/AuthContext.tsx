@@ -2,7 +2,7 @@
 
 /**
  * Authentication context provider
- * Manages user session state and handles auth redirects
+ * Manages user session state for the whole app (public site and editor)
  */
 
 import {
@@ -13,7 +13,7 @@ import {
   ReactNode,
   useCallback,
 } from "react";
-import { useRouter, usePathname } from "next/navigation";
+import { usePathname, useRouter } from "next/navigation";
 
 // DEV MODE
 const DEV_MODE = process.env.NEXT_PUBLIC_DEV_MODE === "true";
@@ -21,6 +21,10 @@ const DEV_MODE = process.env.NEXT_PUBLIC_DEV_MODE === "true";
 interface User {
   email: string;
   role: "user" | "admin";
+  /** Nome do perfil no time, se já preenchido. */
+  name?: string;
+  /** Foto do perfil no time; se não tiver, a da conta Google. */
+  picture?: string;
 }
 
 interface AuthContextType {
@@ -38,8 +42,6 @@ const AuthContext = createContext<AuthContextType | undefined>(undefined);
 export function AuthProvider({ children }: { children: ReactNode }) {
   const [user, setUser] = useState<User | null>(null);
   const [loading, setLoading] = useState(true);
-  const router = useRouter();
-  const pathname = usePathname();
 
   // Fetch current session user (cookie is sent automatically)
   const refreshUser = useCallback(async () => {
@@ -54,11 +56,10 @@ export function AuthProvider({ children }: { children: ReactNode }) {
 
       if (res.ok) {
         const data = await res.json();
-        setUser({ email: data.email, role: data.role });
+        setUser(data.user);
         return;
       }
 
-      // Session missing/expired
       setUser(null);
     } catch (error) {
       console.error("Session check failed:", error);
@@ -73,13 +74,6 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       setLoading(false);
     })();
   }, [refreshUser]);
-
-  // Redirect if not authenticated (except on login page)
-  useEffect(() => {
-    if (!loading && !user && pathname !== "/editor/login") {
-      router.replace("/editor/login");
-    }
-  }, [loading, user, pathname, router]);
 
   // Verify token server-side (sets HttpOnly cookie), then load user from /me
   const login = async (idToken: string): Promise<boolean> => {
@@ -118,7 +112,6 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       console.error("Logout failed:", error);
     } finally {
       setUser(null);
-      router.replace("/editor/login");
     }
   };
 
@@ -152,6 +145,15 @@ export function useAuth() {
  */
 export function RequireAuth({ children }: { children: ReactNode }) {
   const { isAuthenticated, loading } = useAuth();
+  const router = useRouter();
+  const pathname = usePathname();
+
+  // Guarda a página pedida, pra voltar a ela depois do login.
+  useEffect(() => {
+    if (!loading && !isAuthenticated) {
+      router.replace(`/login?next=${encodeURIComponent(pathname)}`);
+    }
+  }, [loading, isAuthenticated, router, pathname]);
 
   if (loading) return null;
   if (!isAuthenticated) return null;

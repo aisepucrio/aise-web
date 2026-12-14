@@ -1,31 +1,31 @@
 import { NextRequest, NextResponse } from "next/server";
-import { validateGoogleLogin } from "@/lib/auth-server";
-import { requireCSRF } from "@/lib/csrf-protection";
+import { authenticateWithGoogle } from "@/lib/auth-server";
 import { setSessionCookie } from "@/lib/session";
+import { requireCSRF } from "@/lib/csrf-protection";
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
 
 /**
- * Login: verifica o ID token do Google uma vez e troca por uma sessão JWT
- * própria de 30 dias no cookie HttpOnly (o token do Google expira em ~1h).
+ * Login: verifica o ID token do Google (usado só aqui) e abre a sessão do
+ * app, guardando o nosso próprio token no cookie HttpOnly.
  */
 export async function POST(request: NextRequest) {
   try {
     requireCSRF(request);
     const { idToken } = await request.json();
 
-    if (!idToken) {
+    if (typeof idToken !== "string" || !idToken) {
       return NextResponse.json({ error: "ID token required" }, { status: 400 });
     }
 
-    const session = await validateGoogleLogin(idToken);
+    const session = await authenticateWithGoogle(idToken);
     if (!session) {
       return NextResponse.json({ error: "Invalid or unauthorized user" }, { status: 401 });
     }
 
     const response = NextResponse.json({ email: session.email, role: session.role });
-    await setSessionCookie(response, session.userId);
+    await setSessionCookie(response, session.userId, session.picture);
     return response;
   } catch (error: unknown) {
     if (error instanceof NextResponse) return error;

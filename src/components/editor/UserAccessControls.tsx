@@ -5,7 +5,7 @@ import { Card, Group, Switch, Text } from "@mantine/core";
 import { notifications } from "@mantine/notifications";
 import { IconCheck, IconEye, IconShieldLock, IconX } from "@tabler/icons-react";
 import { authFetchJson } from "@/components/editor/lib/auth-fetch";
-import { useAuth } from "@/components/editor/AuthContext";
+import { useAuth } from "@/components/auth/AuthContext";
 
 interface UserRow {
   email: string;

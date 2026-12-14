@@ -69,7 +69,7 @@ export default function ToolRelationshipSelector({
 
   const loadTools = async () => {
     try {
-      const res = await fetch("/api/tools");
+      const res = await fetch("/api/tools?scope=editor");
       if (!res.ok) throw new Error("Erro ao carregar tools");
 
       const data = await res.json();
@@ -122,7 +122,7 @@ export default function ToolRelationshipSelector({
               radius="lg"
             >
               <Text size="sm">
-                Os seguintes tools não existem mais na planilha de Tools:
+                Os seguintes tools não existem mais:
               </Text>
               <Stack gap="xs" mt="xs">
                 {conflicts.map((id, idx) => (
@@ -138,7 +138,7 @@ export default function ToolRelationshipSelector({
           )}
 
           <Text size="xs" c="dimmed">
-            {tools.length} tool(s) disponível(is) na planilha
+            {tools.length} tool(s) disponível(is)
           </Text>
 
           <MultiSelect

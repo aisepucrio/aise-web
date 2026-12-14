@@ -5,7 +5,7 @@ import { IconUserCircle, IconCheck, IconX } from "@tabler/icons-react";
 import { Button, Modal, Stack, TextInput, Group, Text } from "@mantine/core";
 import { notifications } from "@mantine/notifications";
 import GenericHomePage from "./GenericHomePage";
-import { useAuth } from "@/components/editor/AuthContext";
+import { useAuth } from "@/components/auth/AuthContext";
 import { authFetchJson } from "@/components/editor/lib/auth-fetch";
 
 interface MemberListItem {
@@ -78,9 +78,9 @@ export default function TeamHomePage() {
             </Button>
           )
         }
-        additionalInstructions="Não é possível mudar o email pelo editor. Se o seu email estiver incorreto, contate um administrador."
+        additionalInstructions="Não é possível mudar o próprio email pelo editor. Se o seu estiver incorreto, contate um administrador."
         apiEndpoint="/api/team?scope=editor"
-        // Sem newItem: membro novo entra só pelo botão "Criar usuário" (WAIS19).
+        // Sem `newItem`: membro novo entra só pelo botão "Criar usuário" (WAIS19).
         mapResponseToItems={(data) => {
           const team: MemberListItem[] = data.team || [];
           return team

@@ -254,7 +254,7 @@ export default function TeamMemberProfile({ member }: TeamMemberProfileProps) {
                   />
                 ) : null}
 
-                {(member.technologies?.length || member.knowledge?.length) && (
+                {!!(member.technologies?.length || member.knowledge?.length) && (
                   <Group
                     grow
                     align="stretch"

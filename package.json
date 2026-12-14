@@ -11,6 +11,9 @@
     "start": "next start",
     "lint": "eslint",
     "db:import-login": "node --env-file-if-exists=.env.local packages/db/scripts/import-login-sheet.mjs",
+    "db:new-migration": "node --env-file-if-exists=.env.local packages/db/scripts/new-migration.mjs",
+    "db:migrate": "node --env-file-if-exists=.env.local node_modules/prisma/build/index.js migrate deploy --schema=packages/db/prisma/schema.prisma",
+    "db:studio": "node --env-file-if-exists=.env.local node_modules/prisma/build/index.js studio --schema=packages/db/prisma/schema.prisma",
     "postinstall": "prisma generate --schema=packages/db/prisma/schema.prisma"
   },
   "dependencies": {
@@ -25,10 +28,10 @@
     "google-auth-library": "^10.5.0",
     "googleapis": "^164.1.0",
     "jose": "6.2.18",
-    "next": "^16.0.10",
+    "next": "^16.4.6",
     "react": "19.2.0",
     "react-dom": "19.2.0",
-    "sharp": "^0.34.5"
+    "sharp": "^0.35.6"
   },
   "devDependencies": {
     "@tailwindcss/postcss": "^4",

@@ -1,97 +1,62 @@
-# **AISE Web — Monorepo**
+# AISE Web
 
-Monorepo do **AISE Lab (PUC-Rio)** contendo o site público e o editor de conteúdo.
+Site público do **AISE Lab (PUC-Rio)** e o editor de conteúdo, num app só
+(Next.js + Prisma + PostgreSQL).
 
----
+## Rodar pela primeira vez
 
-## 📦 Módulos
-
-### **apps/main — Site Principal**
-
-Site público do AISE Lab.
-
----
-
-### **apps/editor — Editor de Conteúdo**
-
-Painel interno para editar os conteúdos do site.
-
----
-
-### **packages/ui — UI Compartilhada**
-
-Biblioteca de componentes reutilizáveis entre os apps
-(cards, badges, layouts, etc).
-
----
-
-## 🚀 Início rápido
+Precisa de Node.js 20.9 ou mais novo e do Docker Desktop aberto.
 
 ```bash
 npm install
-
-# site principal
-npm run dev:main
-# http://localhost:3000
-
-# editor
-npm run dev:editor
-# http://localhost:3001
+cp .env.example .env.local   # depois preencha; cada variável está explicada no arquivo
+docker compose up -d         # sobe o banco
+npm run db:migrate           # cria as tabelas
+npm run dev                  # http://localhost:3000
 ```
 
----
+O banco começa vazio, e só entra no editor quem está cadastrado. Para criar o
+primeiro admin, rode com o seu email do Google:
 
-## ⚙️ Variáveis de Ambiente
-
-### **ENV — apps/main (site público)**
-
-Arquivo: `apps/main/.env.local`
-
-```env
-# Proteção da API administrativa
-ADMIN_TOKEN=
-
-# Conexão com o Firebase Database
-FIREBASE_PROJECT_ID=
-FIREBASE_CLIENT_EMAIL=
-FIREBASE_PRIVATE_KEY=
+```bash
+docker exec aise-web-postgres psql -U poc -d poc_db -c "WITH m AS (INSERT INTO \"Team_Members\" (google_email, role, is_active) VALUES ('seuemail@gmail.com', 'admin', false) RETURNING id) INSERT INTO \"Team_Member_Editables\" (team_member_id, updated_at) SELECT id, now() FROM m;"
 ```
 
-### **ENV — apps/editor (editor de conteúdo)**
+Os outros podem ser criados pelo editor, em "Criar usuário".
 
-Arquivo: `apps/editor/.env.local`
+## Depois de cada pull
 
-```env
-# SOMENTE CRIE EM DESENVOLVIMENTO (bypass auth)
-DEV_MODE=true
-NEXT_PUBLIC_DEV_MODE=true
-
-# URL do site principal
-NEXT_PUBLIC_PUBLISH_API_URL=
-
-# Nome das abas da planilha (opcional)
-TEAM_SHEET_NAME=
-PUBLICATIONS_SHEET_NAME=
-TOOLS_SHEET_NAME=
-RESEARCHES_SHEET_NAME=
-
-# Acesso via service account ao Google Sheets
-GOOGLE_SHEETS_ID=
-GOOGLE_CLIENT_EMAIL=
-GOOGLE_PRIVATE_KEY=
-
-# Key da SERP API, busca automática de publicações
-SERPAPI_KEY=
-
-# Key para autenticação (cliente/servidor) ;  os dois são a mesma chave
-GOOGLE_CLIENT_ID=
-NEXT_PUBLIC_GOOGLE_CLIENT_ID=
-
-# Assina a sessão JWT do editor (30 dias, renovada a cada visita)
-# Gere com: openssl rand -base64 32
-SESSION_SECRET=
+```bash
+npm install          # se o package.json mudou
+npm run db:migrate   # se entrou uma migration nova
 ```
 
----
+## Onde fica cada coisa
 
-**AISE Lab — PUC-Rio**
+| Pasta | O que tem |
+|---|---|
+| `src/app/(site)` | Páginas do site público |
+| `src/app/editor` | Editor (`/editor`, exige login) |
+| `src/app/api` | Rotas da API, usadas pelo site e pelo editor |
+| `src/components` | Componentes do site (`main`), do editor (`editor`), de login (`auth`) e compartilhados (`ui`) |
+| `packages/db` | Banco: schema, migrations e consultas ([README](packages/db/README.md)) |
+| `packages/s3-images` | Links das fotos guardadas no S3 |
+
+## Comandos
+
+| Comando | O que faz |
+|---|---|
+| `npm run dev` | Servidor de desenvolvimento |
+| `npm run build` / `npm start` | Build de produção e servidor |
+| `npm run lint` | Verifica o estilo do código |
+| `npm run db:migrate` | Aplica as migrations que faltam, sem apagar dados |
+| `npm run db:new-migration -- nome` | Cria uma migration depois de mudar o schema |
+| `npm run db:studio` | Abre o banco no navegador |
+| `npm run db:import-login -- --dry-run` | Mostra o que importaria da aba "Login" da planilha antiga; sem `--dry-run`, importa |
+
+## Antes de publicar
+
+1. Configurar no servidor as variáveis do `.env.example`, com uma `JWT_SECRET` própria.
+2. Rodar `npm run db:migrate` com a `DATABASE_URL` de produção.
+3. Rodar `npm run db:import-login -- --dry-run`, conferir e rodar sem o
+   `--dry-run`. Sem isso ninguém consegue entrar no editor.

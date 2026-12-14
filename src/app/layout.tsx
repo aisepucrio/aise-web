@@ -6,6 +6,7 @@ import {
 } from "@mantine/core";
 import { Montserrat } from "next/font/google";
 import type { Metadata } from "next";
+import { AuthProvider } from "@/components/auth/AuthContext";
 import "@mantine/core/styles.css";
 import "./globals.css";
 
@@ -43,7 +44,7 @@ export default function RootLayout({
       </head>
       <body className={`${montserrat.variable}`}>
         <MantineProvider theme={theme} defaultColorScheme="light">
-          {children}
+          <AuthProvider>{children}</AuthProvider>
         </MantineProvider>
       </body>
     </html>

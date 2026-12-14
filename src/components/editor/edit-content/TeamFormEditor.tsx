@@ -79,7 +79,7 @@ const TEAM_FIELD_TOOLTIPS = {
       <List size="xs" spacing={4}>
         <List.Item>Informe um email válido como seu identificador único.</List.Item>
         <List.Item>Esse email aparece no site, então escolha com critério.</List.Item>
-        <List.Item>Depois de salvar, você não poderá alterá-lo.</List.Item>
+        <List.Item>Só um administrador pode mudar o email de outra pessoa.</List.Item>
       </List>
     </Stack>
   ),
@@ -172,7 +172,7 @@ interface TeamFormEditorProps {
     field: keyof TeamMemberData,
     value: TeamMemberData[keyof TeamMemberData],
   ) => void;
-  /** Membro comum não troca o próprio email (é a identidade de login); o back também bloqueia. */
+  /** Trava o email: é com ele que a pessoa entra no editor. */
   emailLocked?: boolean;
 }
 
@@ -278,14 +278,16 @@ export default function TeamFormEditor({
               required
             />
           }
+          description={
+            emailLocked
+              ? "É o email com que você entra no editor. Para mudar, fale com um administrador."
+              : "É o email com que a pessoa entra no editor. A mudança só vale ao clicar em salvar."
+          }
+          disabled={emailLocked}
           placeholder="seuemail@universidade.edu"
           leftSection={<IconMail size={14} />}
-          description={
-            emailLocked ? "Só um administrador pode alterar o email" : undefined
-          }
           value={data.email || ""}
           onChange={(e) => onChange("email", e.currentTarget.value)}
-          disabled={emailLocked}
           size="sm"
         />
 

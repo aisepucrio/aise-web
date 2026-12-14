@@ -1,34 +1,46 @@
-// Server-side auth: o Google só confirma QUEM é o usuário no login (ID token
-// verificado uma vez); a partir daí vale a sessão JWT própria (src/lib/session.ts).
-// O QUE ele pode fazer vem sempre do banco (Team_Members.role). Usado tanto
-// pelas rotas exclusivas do editor quanto pelas rotas de conteúdo
-// compartilhadas (que usam getSession pra decidir entre a visão de admin e a
-// visão pública).
+// Server-side auth: o Google só confirma QUEM é o usuário, uma vez, no login.
+// Depois disso a sessão é o nosso próprio token (session.ts), e O QUE o
+// usuário pode fazer vem do banco (Team_Members.role) a cada requisição.
 
 import { NextRequest, NextResponse } from "next/server";
 import { cookies } from "next/headers";
 import { OAuth2Client } from "google-auth-library";
-import { findUserByEmail, findUserById } from "@shared/db";
-import { SESSION_COOKIE, readSessionToken } from "@/lib/session";
+import { findUserById, findUserByEmail, syncLoginEmail } from "@shared/db";
+import {
+  SESSION_COOKIE,
+  readSessionIdentity,
+  readPreviousSession,
+} from "@/lib/session";
 
 const client = new OAuth2Client(process.env.GOOGLE_CLIENT_ID);
 
-const DEV_MODE = process.env.DEV_MODE === "true";
+// Entra como admin sem login. Nunca vale em produção, mesmo se a variável
+// for configurada lá por engano.
+const DEV_MODE =
+  process.env.DEV_MODE === "true" && process.env.NODE_ENV !== "production";
 const DEV_SESSION: UserSession = {
   userId: 0,
   email: "debug@localhost",
   role: "admin",
 };
 
-export interface UserSession {
-  userId: number;
+interface SessionIdentity {
   email: string;
+  picture?: string;
+}
+
+export interface UserSession extends SessionIdentity {
+  userId: number;
   role: "user" | "admin";
+  /** Nome do perfil no time, se já preenchido. */
+  name?: string;
+  /** Foto do perfil no time (banco); a header usa esta antes da do Google. */
+  profileImageUrl?: string;
 }
 
 async function verifyGoogleToken(
   idToken: string,
-): Promise<{ email: string; emailVerified: boolean } | null> {
+): Promise<SessionIdentity | null> {
   try {
     const ticket = await client.verifyIdToken({
       idToken,
@@ -36,55 +48,62 @@ async function verifyGoogleToken(
     });
 
     const payload = ticket.getPayload();
-    if (!payload?.email) return null;
+    if (!payload?.email || !payload.email_verified) return null;
 
-    return {
-      email: payload.email,
-      emailVerified: Boolean(payload.email_verified),
-    };
+    return { email: payload.email.toLowerCase(), picture: payload.picture };
   } catch (error) {
     console.error("Falha na verificação do token:", error);
     return null;
   }
 }
 
-/** Login: valida o ID token do Google e acha o membro cadastrado com esse email. */
-export async function validateGoogleLogin(
+/** Login: valida o ID token do Google e confere se o email está cadastrado. */
+export async function authenticateWithGoogle(
   idToken: string,
 ): Promise<UserSession | null> {
-  if (!idToken) return null;
-
-  const googleData = await verifyGoogleToken(idToken);
-  if (!googleData || !googleData.emailVerified) return null;
-
-  const user = await findUserByEmail(googleData.email);
-  if (!user) return null;
-
-  return { userId: user.id, email: user.email, role: user.role };
+  const identity = await verifyGoogleToken(idToken);
+  if (!identity) return null;
+  // Cadastro com outra pontuação de Gmail passa a usar o email do Google.
+  await syncLoginEmail(identity.email);
+  const member = await findUserByEmail(identity.email);
+  return member && { ...member, picture: identity.picture };
 }
 
-async function sessionFromToken(
-  token: string | undefined,
+/** Resolves the current session from the request, or null if there isn't one. */
+export async function getSession(
+  request: NextRequest,
 ): Promise<UserSession | null> {
-  if (DEV_MODE) return DEV_SESSION;
-
-  const userId = token ? await readSessionToken(token) : null;
-  if (userId === null) return null;
-
-  // Excluído depois do login = sem sessão, mesmo com o token ainda válido.
-  const user = await findUserById(userId);
-  return user ? { userId: user.id, email: user.email, role: user.role } : null;
-}
-
-/** Resolves the current session from the request, or null if there isn't one. Only throws if SESSION_SECRET is missing. */
-export function getSession(request: NextRequest): Promise<UserSession | null> {
   return sessionFromToken(request.cookies.get(SESSION_COOKIE)?.value);
 }
 
-/** Same as getSession, for Server Components (which have cookies(), not a request). */
+async function sessionFromToken(token?: string): Promise<UserSession | null> {
+  if (DEV_MODE) return DEV_SESSION;
+  if (!token) return null;
+  const identity = await readSessionIdentity(token);
+  if (!identity) {
+    const previous = await readPreviousSession(token);
+    if (!previous) return null;
+    const member = await findUserByEmail(previous.email);
+    return member && { ...member, picture: previous.picture };
+  }
+  const member = await findUserById(identity.userId);
+  return member && { ...member, picture: identity.picture };
+}
+
 export async function getSessionFromCookies(): Promise<UserSession | null> {
-  const cookieStore = await cookies();
-  return sessionFromToken(cookieStore.get(SESSION_COOKIE)?.value);
+  return sessionFromToken((await cookies()).get(SESSION_COOKIE)?.value);
+}
+
+/**
+ * Sessão para as rotas de leitura compartilhadas com o site público: só conta
+ * quando o editor pede a visão dele (?scope=editor). Sem isso, quem está
+ * logado vê o site igual a qualquer visitante.
+ */
+export async function getEditorSession(
+  request: NextRequest,
+): Promise<UserSession | null> {
+  const isEditor = request.nextUrl.searchParams.get("scope") === "editor";
+  return isEditor ? getSession(request) : null;
 }
 
 /** Requires an authenticated session - returns it or throws 401. */

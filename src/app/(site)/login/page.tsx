@@ -12,11 +12,29 @@ import {
   Alert,
 } from "@mantine/core";
 import { IconAlertCircle } from "@tabler/icons-react";
-import { useAuth } from "@/components/editor/AuthContext";
+import { useAuth } from "@/components/auth/AuthContext";
 
 declare global {
   interface Window {
     google?: any;
+  }
+}
+
+/** Página em que a pessoa estava antes do login (?next=); sem ela, a home. */
+function getDestination(): string {
+  const next = new URLSearchParams(window.location.search).get("next");
+  if (!next) return "/";
+  try {
+    // Só caminhos do próprio site: um link com endereço de fora não pode usar
+    // o nosso login para levar a pessoa a outro lugar.
+    const url = new URL(next, window.location.origin);
+    const isOurs =
+      url.origin === window.location.origin &&
+      !url.pathname.startsWith("//") && // "//site.com" também é endereço de fora
+      url.pathname !== "/login";
+    return isOurs ? url.pathname + url.search : "/";
+  } catch {
+    return "/";
   }
 }
 
@@ -29,7 +47,7 @@ export default function LoginPage() {
   // Redirect if already authenticated
   useEffect(() => {
     if (isAuthenticated) {
-      router.push("/editor");
+      router.replace(getDestination());
     }
   }, [isAuthenticated, router]);
 
@@ -39,9 +57,8 @@ export default function LoginPage() {
     try {
       const success = await login(response.credential);
 
-      if (success) {
-        router.push("/editor");
-      } else {
+      // Sucesso: o efeito acima leva pra página certa.
+      if (!success) {
         setError(
           "Falha na autenticação. Por favor, verifique se seu email está autorizado.",
         );
@@ -114,7 +131,7 @@ export default function LoginPage() {
                   marginBottom: 8,
                 }}
               >
-                AISE Web Editor
+                Entrar no AISE
               </Title>
               <Text size="sm" c="dimmed">
                 Entre com sua conta Google
@@ -134,9 +151,11 @@ export default function LoginPage() {
             <Box ref={googleButtonRef} style={{ minHeight: 40, width: "100%" }} />
 
             <Text size="xs" c="dimmed" ta="center">
-              Apenas membros autorizados do AISE Lab podem acessar este editor.
+              Apenas membros autorizados do AISE Lab podem entrar.
               <br />
               Contate seu administrador se precisar de acesso.
+              <br />
+              Depois do login você volta para a página em que estava.
             </Text>
           </Stack>
         </Paper>

@@ -62,14 +62,45 @@ export async function appendPublications(
   await prisma.publications.createMany({ data: items.map(toDbCreateInput) });
 }
 
-/** Apaga tudo e grava só o que foi informado (== "replace" do Sheets / POST do main). */
+const titleKey = (title: string) => title.trim().toLowerCase();
+
+/**
+ * Deixa a tabela igual à lista informada (== "replace" do Sheets). Não apaga e
+ * recria: os vínculos com tools e researches apontam pro id da publicação e
+ * sumiriam junto (ON DELETE CASCADE). As que continuam, reconhecidas pelo
+ * título, mantêm o id; só são apagadas as que saíram da lista.
+ */
 export async function replacePublications(
   items: Partial<LegacyPublication>[],
 ): Promise<void> {
-  await prisma.$transaction([
-    prisma.publications.deleteMany({}),
-    ...(items.length
-      ? [prisma.publications.createMany({ data: items.map(toDbCreateInput) })]
-      : []),
-  ]);
+  await prisma.$transaction(
+    async (tx) => {
+      // Lista por título porque nada impede títulos repetidos na tabela.
+      const existing = new Map<string, PublicationRow[]>();
+      for (const row of await tx.publications.findMany({ orderBy: { id: "asc" } })) {
+        const key = titleKey(row.title);
+        existing.set(key, [...(existing.get(key) ?? []), row]);
+      }
+
+      const toCreate: ReturnType<typeof toDbCreateInput>[] = [];
+      for (const item of items) {
+        const data = toDbCreateInput(item);
+        const row = existing.get(titleKey(data.title))?.shift();
+        if (!row) {
+          toCreate.push(data);
+          continue;
+        }
+        const fields = Object.keys(data) as (keyof typeof data)[];
+        if (fields.some((field) => data[field] !== row[field])) {
+          await tx.publications.update({ where: { id: row.id }, data });
+        }
+      }
+
+      const removedIds = [...existing.values()].flat().map((row) => row.id);
+      await tx.publications.deleteMany({ where: { id: { in: removedIds } } });
+      if (toCreate.length) await tx.publications.createMany({ data: toCreate });
+    },
+    // O padrão (5s) pode não bastar para uma lista grande.
+    { timeout: 30_000 },
+  );
 }

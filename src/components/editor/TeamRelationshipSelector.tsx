@@ -192,7 +192,7 @@ export default function TeamRelationshipSelector({
               radius="lg"
             >
               <Text size="sm">
-                Os seguintes membros não existem mais na planilha de Team:
+                Os seguintes membros não existem mais ou estão fora do site:
               </Text>
               <Stack gap="xs" mt="xs">
                 {conflicts.map((name, idx) => (

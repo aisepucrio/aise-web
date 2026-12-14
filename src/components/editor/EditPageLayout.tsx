@@ -207,7 +207,7 @@ export function EditPageLayout({
           >
             <Text size="sm" mb="xs">
               Os dados abaixo são de exemplo. Edite-os e clique em
-              &quot;Salvar&quot; para criar no Google Sheets.
+              &quot;Salvar&quot; para criar.
             </Text>
             {newItemWarning && (
               <Text size="sm" fw={600} c="orange">

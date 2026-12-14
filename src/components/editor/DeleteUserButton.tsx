@@ -6,7 +6,7 @@ import { Button, Card, Group, Modal, Stack, Text } from "@mantine/core";
 import { notifications } from "@mantine/notifications";
 import { IconCheck, IconTrash, IconX } from "@tabler/icons-react";
 import { authFetchJson } from "@/components/editor/lib/auth-fetch";
-import { useAuth } from "@/components/editor/AuthContext";
+import { useAuth } from "@/components/auth/AuthContext";
 
 // Só para admin, na página de perfil. Exclui o usuário de vez (acesso ao
 // editor + perfil no site); não aparece no perfil do próprio admin.

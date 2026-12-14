@@ -1,7 +1,7 @@
 import { NextRequest, NextResponse } from "next/server";
 import { listTools, upsertTool, toolExists, type LegacyTool } from "@shared/db";
 import { validateToolBeforeUpdate } from "@/lib/validations";
-import { getSession, requireUser } from "@/lib/auth-server";
+import { getEditorSession, requireUser } from "@/lib/auth-server";
 import { requireCSRF } from "@/lib/csrf-protection";
 import { signContentImages } from "@/lib/sign-content-images";
 
@@ -10,9 +10,9 @@ export const dynamic = "force-dynamic";
 
 export async function GET(request: NextRequest) {
   try {
-    const session = await getSession(request);
-    // WAIS17: qualquer usuário logado (admin ou não) vê tudo; só o site
-    // público (sem sessão) é filtrado pra só os ativos.
+    const session = await getEditorSession(request);
+    // WAIS17: no editor (?scope=editor) qualquer usuário logado (admin ou
+    // não) vê tudo; o site público é filtrado pra só os ativos.
     const tools = await listTools(session ? {} : { onlyActive: true });
     return NextResponse.json(
       { tools: await signContentImages(tools) },

@@ -126,8 +126,7 @@ export default function PublicationRelationshipSelector({
               radius="lg"
             >
               <Text size="sm">
-                As seguintes publicações não existem mais na planilha de
-                Publications:
+                As seguintes publicações não existem mais em Publications:
               </Text>
               <Stack gap="xs" mt="xs">
                 {conflicts.map((title, idx) => (
@@ -143,7 +142,7 @@ export default function PublicationRelationshipSelector({
           )}
 
           <Text size="xs" c="dimmed">
-            {publications.length} publicação(ões) disponível(is) na planilha
+            {publications.length} publicação(ões) disponível(is)
           </Text>
 
           <MultiSelect

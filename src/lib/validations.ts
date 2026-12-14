@@ -283,6 +283,20 @@ const validateImmutableField = (
   return { valid: true, errors: [] };
 };
 
+// Validates that the email of a team member has not been changed
+export function validateMemberEmailUnchanged(
+  data: TeamMemberData,
+  originalEmail: string
+): ValidationResult {
+  const routeEmail = decodeURIComponent(originalEmail);
+  return validateImmutableField(
+    data.email ?? "",
+    routeEmail,
+    "Email",
+    "um perfil existente"
+  );
+}
+
 // Validates that the ID of a research has not been changed
 export function validateResearchIdUnchanged(
   data: ResearchData,

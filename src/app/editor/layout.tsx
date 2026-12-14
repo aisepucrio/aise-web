@@ -2,7 +2,7 @@ import { MantineProvider, createTheme } from "@mantine/core";
 import type { Metadata } from "next";
 import "@mantine/notifications/styles.css";
 import { Notifications } from "@mantine/notifications";
-import { AuthProvider } from "@/components/editor/AuthContext";
+import { RequireAuth } from "@/components/auth/AuthContext";
 
 // Ajustes de tema específicos do editor, por cima do tema base do layout raiz.
 const theme = createTheme({
@@ -38,10 +38,9 @@ export default function EditorLayout({
 }>) {
   return (
     <MantineProvider theme={theme} defaultColorScheme="light">
-      <AuthProvider>
-        <Notifications position="top-right" />
-        {children}
-      </AuthProvider>
+      <Notifications position="top-right" />
+      {/* Protege o editor inteiro: sem sessão, vai pro /login */}
+      <RequireAuth>{children}</RequireAuth>
     </MantineProvider>
   );
 }

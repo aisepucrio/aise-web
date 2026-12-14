@@ -16,7 +16,7 @@ export default function ToolsHomePage() {
       icon={<IconTool size={24} />}
       selectLabel="Selecione um tool"
       instructionText='Selecione um tool na lista para editar suas informações, ou escolha "Criar novo tool" para adicionar um novo projeto.'
-      apiEndpoint="/api/tools"
+      apiEndpoint="/api/tools?scope=editor"
       newItem={{
         value: "__NEW_TOOL__",
         label: "+ Criar novo tool",
