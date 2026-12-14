@@ -37,6 +37,8 @@ export default function PublicationsHomePage() {
   const [loading, setLoading] = useState(true);
   const [saving, setSaving] = useState(false);
   const [scraping, setScraping] = useState(false);
+  // Só "Coletar e Substituir" troca a lista inteira ao salvar.
+  const [replaceList, setReplaceList] = useState(false);
 
   // Parâmetros de scraping
   const [authorId, setAuthorId] = useState("mCaYwHAAAAAJ");
@@ -119,6 +121,7 @@ export default function PublicationsHomePage() {
 
       // 3. Atualiza estado local
       if (mode === "replace") {
+        setReplaceList(true);
         setPublications(finalPubs);
       } else {
         setPublications([...publications, ...finalPubs]);
@@ -142,19 +145,37 @@ export default function PublicationsHomePage() {
     setSaving(true);
     setMessage("");
 
+    // Fora da substituição, envia só o que mudou para não apagar o que outra
+    // sessão adicionou enquanto esta tela estava aberta.
+    const originalAwards = new Map(originalPublications.map((pub) => [pub.id, pub.awards]));
+    const keptIds = new Set(publications.map((pub) => pub.id));
+    const changes = {
+      mode: "append",
+      publications: publications.filter((pub) => pub.id === undefined),
+      awards: publications
+        .filter((pub) => pub.id !== undefined && pub.awards !== originalAwards.get(pub.id))
+        .map(({ id, awards }) => ({ id, awards })),
+      removedIds: originalPublications
+        .filter((pub) => !keptIds.has(pub.id))
+        .map((pub) => pub.id),
+    };
+
     try {
       const response = await fetch("/api/publications", {
         method: "POST",
         headers: {
           "Content-Type": "application/json",
         },
-        body: JSON.stringify({ publications, mode: "replace" }),
+        body: JSON.stringify(replaceList ? { mode: "replace", publications } : changes),
       });
 
       if (!response.ok) throw new Error("Erro ao salvar");
 
+      const saved = await response.json();
       showMessage("Publicações salvas com sucesso!", "success");
-      setOriginalPublications(publications); // Atualiza o estado original após salvar
+      setPublications(saved.publications);
+      setOriginalPublications(saved.publications);
+      setReplaceList(false);
     } catch (error) {
       showMessage("Erro ao salvar publicações", "error");
     } finally {

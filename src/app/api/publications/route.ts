@@ -27,7 +27,7 @@ export async function POST(request: NextRequest) {
     // público, que não muda de escopo nessa tarefa.
     await requireAdmin(request);
 
-    const { publications, mode } = await request.json();
+    const { publications, mode, awards, removedIds } = await request.json();
     if (!Array.isArray(publications) || !["append", "replace"].includes(mode)) {
       return NextResponse.json({ error: "Dados inválidos" }, { status: 400 });
     }
@@ -35,13 +35,11 @@ export async function POST(request: NextRequest) {
     if (mode === "replace") {
       await replacePublications(publications);
     } else {
-      await appendPublications(publications);
+      await appendPublications(publications, awards, removedIds);
     }
 
-    return NextResponse.json({
-      success: true,
-      message: `${publications.length} publicações ${mode === "replace" ? "substituídas" : "adicionadas"}`,
-    });
+    // Devolve a lista salva para o editor receber os IDs novos e o que outra sessão adicionou.
+    return NextResponse.json({ success: true, publications: await listPublications() });
   } catch (error: unknown) {
     if (error instanceof NextResponse) return error;
     const message = error instanceof Error ? error.message : "Erro ao salvar publicações";

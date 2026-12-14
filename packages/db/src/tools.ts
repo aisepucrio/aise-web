@@ -126,11 +126,6 @@ function toLegacy(row: ToolWithRelations): LegacyTool {
 
 /* ----------------------------------- Reads ----------------------------------- */
 
-export async function toolExists(slug: string): Promise<boolean> {
-  const found = await prisma.tools.findUnique({ where: { slug }, select: { id: true } });
-  return !!found;
-}
-
 export async function listTools(
   opts: { onlyActive?: boolean } = {},
 ): Promise<LegacyTool[]> {
@@ -234,17 +229,10 @@ export async function upsertTool(tool: LegacyTool, isNew: boolean): Promise<void
   const baseData = buildBaseData(tool);
 
   await prisma.$transaction(async (tx) => {
-    const existing = await tx.tools.findUnique({ where: { slug: tool.id } });
-    let toolRow;
+    const row = isNew
+      ? await tx.tools.create({ data: baseData })
+      : await tx.tools.update({ where: { slug: tool.id }, data: baseData });
 
-    if (isNew) {
-      if (existing) throw new Error("Já existe um tool com este ID");
-      toolRow = await tx.tools.create({ data: baseData });
-    } else {
-      if (!existing) throw new Error("Tool não encontrado");
-      toolRow = await tx.tools.update({ where: { id: existing.id }, data: baseData });
-    }
-
-    await syncToolRelations(tx, toolRow.id, tool);
+    await syncToolRelations(tx, row.id, tool);
   });
 }

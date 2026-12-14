@@ -56,15 +56,30 @@ export async function listPublications(): Promise<LegacyPublication[]> {
   return rows.map(toLegacy);
 }
 
-/** Insere as publicações informadas, mantendo as que já existem (== "append" do Sheets). */
+const titleKey = (title: string) => title.trim().toLowerCase();
+
+/**
+ * Salva só o que mudou na tela: publicações novas, troféus e remoções.
+ * As demais ficam intactas, inclusive as que outra sessão adicionou.
+ */
 export async function appendPublications(
   items: Partial<LegacyPublication>[],
+  awards: { id: number; awards: string }[] = [],
+  removedIds: number[] = [],
 ): Promise<void> {
-  if (!items.length) return;
-  await prisma.publications.createMany({ data: items.map(toDbCreateInput) });
-}
+  // Repetir a coleta não pode duplicar o que já está no banco.
+  const stored = await prisma.publications.findMany({ select: { title: true } });
+  const storedTitles = new Set(stored.map(row => titleKey(row.title)));
+  const newItems = items.filter(item => !storedTitles.has(titleKey(item.title ?? "")));
 
-const titleKey = (title: string) => title.trim().toLowerCase();
+  await prisma.$transaction([
+    prisma.publications.deleteMany({ where: { id: { in: removedIds } } }),
+    ...awards.map(change =>
+      prisma.publications.updateMany({ where: { id: change.id }, data: { awards: change.awards || null } }),
+    ),
+    prisma.publications.createMany({ data: newItems.map(toDbCreateInput) }),
+  ]);
+}
 
 /** Retém apenas links que identificam uma única publicação na lista. */
 function uniqueLinks<T extends { link?: string | null }>(rows: T[]) {

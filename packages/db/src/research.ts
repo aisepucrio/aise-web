@@ -103,11 +103,6 @@ function toLegacy(row: ResearchWithRelations): LegacyResearch {
 
 /* ----------------------------------- Reads ----------------------------------- */
 
-export async function researchExists(slug: string): Promise<boolean> {
-  const found = await prisma.research_Areas.findUnique({ where: { slug }, select: { id: true } });
-  return !!found;
-}
-
 export async function listResearches(): Promise<LegacyResearch[]> {
   const rows = await prisma.research_Areas.findMany({
     include: researchInclude,
@@ -215,16 +210,9 @@ export async function upsertResearch(research: LegacyResearch, isNew: boolean): 
   const baseData = buildBaseData(research);
 
   await prisma.$transaction(async (tx) => {
-    const existing = await tx.research_Areas.findUnique({ where: { slug: research.id } });
-    let row;
-
-    if (isNew) {
-      if (existing) throw new Error("Já existe uma research com este ID");
-      row = await tx.research_Areas.create({ data: baseData });
-    } else {
-      if (!existing) throw new Error("Research não encontrada");
-      row = await tx.research_Areas.update({ where: { id: existing.id }, data: baseData });
-    }
+    const row = isNew
+      ? await tx.research_Areas.create({ data: baseData })
+      : await tx.research_Areas.update({ where: { slug: research.id }, data: baseData });
 
     await syncResearchRelations(tx, row.id, research);
   });
