@@ -7,6 +7,7 @@ import type { Publications as PublicationRow } from "@prisma/client";
 // então preservamos esse comportamento aqui pra não mudar nada rio abaixo.
 
 export interface LegacyPublication {
+  id?: number;
   title: string;
   link: string;
   authors_list: string;
@@ -19,6 +20,7 @@ export interface LegacyPublication {
 
 function toLegacy(row: PublicationRow): LegacyPublication {
   return {
+    id: row.id,
     title: row.title,
     link: row.link ?? "",
     authors_list: row.authors_list ?? "",
@@ -64,28 +66,58 @@ export async function appendPublications(
 
 const titleKey = (title: string) => title.trim().toLowerCase();
 
-/**
- * Deixa a tabela igual à lista informada (== "replace" do Sheets). Não apaga e
- * recria: os vínculos com tools e researches apontam pro id da publicação e
- * sumiriam junto (ON DELETE CASCADE). As que continuam, reconhecidas pelo
- * título, mantêm o id; só são apagadas as que saíram da lista.
- */
+/** Retém apenas links que identificam uma única publicação na lista. */
+function uniqueLinks<T extends { link?: string | null }>(rows: T[]) {
+  const links = new Map<string, T | null>();
+  for (const row of rows) {
+    if (row.link) links.set(row.link, links.has(row.link) ? null : row);
+  }
+  return links;
+}
+
 export async function replacePublications(
   items: Partial<LegacyPublication>[],
 ): Promise<void> {
   await prisma.$transaction(
     async (tx) => {
-      // Lista por título porque nada impede títulos repetidos na tabela.
-      const existing = new Map<string, PublicationRow[]>();
-      for (const row of await tx.publications.findMany({ orderBy: { id: "asc" } })) {
-        const key = titleKey(row.title);
-        existing.set(key, [...(existing.get(key) ?? []), row]);
+      const rows = await tx.publications.findMany({ orderBy: { id: "asc" } });
+      const remaining = new Map(rows.map(row => [row.id, row]));
+      const matches = new Map<Partial<LegacyPublication>, PublicationRow>();
+      for (const item of items) {
+        if (item.id === undefined) continue;
+        const row = remaining.get(item.id);
+        if (!row) throw new Error("Publicação inválida ou repetida. Recarregue a lista.");
+        matches.set(item, row);
+        remaining.delete(row.id);
       }
 
+      // A importação do Scholar não contém os IDs do nosso banco.
+      const byTitle = new Map<string, PublicationRow[]>();
+      for (const row of remaining.values()) {
+        const key = titleKey(row.title);
+        const group = byTitle.get(key);
+        if (group) group.push(row);
+        else byTitle.set(key, [row]);
+      }
+      for (const item of items) {
+        if (matches.has(item)) continue;
+        const row = byTitle.get(titleKey(item.title ?? ""))?.shift();
+        if (row) {
+          matches.set(item, row);
+          remaining.delete(row.id);
+        }
+      }
+
+      const storedLinks = uniqueLinks(rows);
+      const incomingLinks = uniqueLinks(items);
       const toCreate: ReturnType<typeof toDbCreateInput>[] = [];
       for (const item of items) {
         const data = toDbCreateInput(item);
-        const row = existing.get(titleKey(data.title))?.shift();
+        let row = matches.get(item);
+        if (!row && item.link && incomingLinks.get(item.link) === item) {
+          const linked = storedLinks.get(item.link);
+          if (linked && remaining.delete(linked.id)) row = linked;
+        }
         if (!row) {
           toCreate.push(data);
           continue;
@@ -96,7 +128,7 @@ export async function replacePublications(
         }
       }
 
-      const removedIds = [...existing.values()].flat().map((row) => row.id);
+      const removedIds = [...remaining.keys()];
       await tx.publications.deleteMany({ where: { id: { in: removedIds } } });
       if (toCreate.length) await tx.publications.createMany({ data: toCreate });
     },

@@ -21,6 +21,7 @@ export interface TeamMemberData {
 }
 
 export interface Publication {
+  id?: number;
   title: string;
   link: string;
   authors_list: string;
