@@ -22,17 +22,17 @@ export async function POST(request: NextRequest) {
     const file = formData.get("image");
 
     if (!(file instanceof File)) {
-      throw new Error("Campo 'image' ausente no upload.");
+      throw new Error("The 'image' field is missing from the upload.");
     }
 
     const lowerCaseName = file.name.toLowerCase();
     const hasAcceptedExtension =
       lowerCaseName.endsWith(".jpg") || lowerCaseName.endsWith(".jpeg") || lowerCaseName.endsWith(".png");
     if (!ACCEPTED_IMAGE_TYPES.has(file.type) && !hasAcceptedExtension) {
-      throw new Error("Formato inválido. Envie JPG, JPEG ou PNG.");
+      throw new Error("Invalid format. Upload a JPG, JPEG or PNG image.");
     }
     if (file.size > MAX_FILE_SIZE_BYTES) {
-      throw new Error("Arquivo maior que 10MB.");
+      throw new Error("The file is larger than 10MB.");
     }
 
     const inputBuffer = Buffer.from(await file.arrayBuffer());
@@ -40,7 +40,7 @@ export async function POST(request: NextRequest) {
     const width = metadata.width ?? 0;
     const height = metadata.height ?? 0;
     if (!width || !height) {
-      throw new Error("Não foi possível identificar as dimensões da imagem.");
+      throw new Error("Could not read the image dimensions.");
     }
 
     // Redimensiona só se algum lado passar do limite; preserva a proporção.
@@ -77,7 +77,7 @@ export async function POST(request: NextRequest) {
     });
   } catch (error: unknown) {
     if (error instanceof NextResponse) return error;
-    const message = error instanceof Error ? error.message : "Falha ao processar upload da imagem.";
+    const message = error instanceof Error ? error.message : "Could not process the image upload.";
     return NextResponse.json({ success: false, error: message }, { status: 400 });
   }
 }

@@ -1,0 +1,75 @@
+/* Campos editáveis no azul do site: fundo claro e borda, como os badges. */
+.area,
+.photo {
+  --edit-border: color-mix(in srgb, var(--primary) 50%, white);
+  --edit-soft: color-mix(in srgb, var(--primary) 8%, white);
+}
+
+.area {
+  min-width: 0;
+  margin: 0;
+  padding: 0;
+  border: 0;
+}
+
+.area :global(.mantine-Input-input) {
+  border-radius: 8px;
+}
+
+.area :global(.mantine-Input-input):not(:disabled) {
+  background: var(--edit-soft);
+  border: 1px solid var(--edit-border);
+}
+
+.area :global(.mantine-Input-input):not(:disabled):hover {
+  border-color: var(--primary);
+}
+
+.area :global(.mantine-Input-input):not(:disabled):focus,
+.area :global(.mantine-Input-input):not(:disabled):focus-within {
+  background: white;
+  border-color: var(--primary);
+  box-shadow: 0 0 0 3px color-mix(in srgb, var(--primary) 20%, transparent);
+}
+
+.area :global(.mantine-Pill-root) {
+  background: color-mix(in srgb, var(--primary) 22%, white);
+  font-weight: 500;
+}
+
+.photo {
+  position: relative;
+  display: block;
+  width: 100%;
+  overflow: hidden;
+  border-radius: 16px;
+  outline: 2px solid var(--edit-border);
+  outline-offset: 3px;
+}
+
+.photo:hover,
+.photo:focus-visible {
+  outline-color: var(--primary);
+}
+
+.photoHint {
+  position: absolute;
+  inset: auto 0 0;
+  padding: 10px;
+  background: color-mix(in srgb, var(--primary) 88%, black);
+  color: #fff;
+  font-size: 14px;
+  font-weight: 600;
+  text-align: center;
+}
+
+/* Branca com sombra, como a header. Fica abaixo dos menus e janelas do
+   Mantine (a partir de 300). */
+.bar {
+  position: fixed;
+  inset: auto 0 0;
+  z-index: 200;
+  padding: 12px max(5%, 16px);
+  background: white;
+  box-shadow: 0 -4px 14px rgba(0, 0, 0, 0.12);
+}

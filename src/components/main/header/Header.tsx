@@ -140,7 +140,7 @@ export default function Header({ items = headerContent.items }: HeaderProps) {
             <Anchor
               component={Link}
               href="/"
-              aria-label="Ir para a página inicial"
+              aria-label="Go to the home page"
             >
               <img
                 src={headerContent.logo.src}
@@ -152,7 +152,7 @@ export default function Header({ items = headerContent.items }: HeaderProps) {
             </Anchor>
 
             {/* Navegação (desktop) */}
-            <nav aria-label="Navegação principal">
+            <nav aria-label="Main navigation">
               <Box visibleFrom="md">
                 <NavLinks
                   items={items}
@@ -184,7 +184,7 @@ export default function Header({ items = headerContent.items }: HeaderProps) {
                 <Burger
                   opened={opened}
                   onClick={toggle}
-                  aria-label="Abrir menu"
+                  aria-label="Open menu"
                   aria-controls="mobile-nav"
                   aria-expanded={opened}
                 />

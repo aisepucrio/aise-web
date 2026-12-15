@@ -45,7 +45,7 @@ export async function POST(request: NextRequest) {
     const data = await request.json();
     const body = data?.member || data;
     if (typeof body?.email !== "string" || !body.email.trim()) {
-      return NextResponse.json({ error: "Email obrigatório" }, { status: 400 });
+      return NextResponse.json({ error: "Email is required" }, { status: 400 });
     }
     const member = { ...body, email: body.email.trim().toLowerCase() };
     const isNew = data.isNew === true;
@@ -57,13 +57,13 @@ export async function POST(request: NextRequest) {
     if (session.role !== "admin") {
       if (isNew) {
         return NextResponse.json(
-          { error: "Apenas administradores podem cadastrar novos membros" },
+          { error: "Only administrators can add new members" },
           { status: 403 },
         );
       }
       if (!isOwnProfile) {
         return NextResponse.json(
-          { error: "Você só pode editar o seu próprio perfil" },
+          { error: "You can only edit your own profile" },
           { status: 403 },
         );
       }
@@ -75,7 +75,7 @@ export async function POST(request: NextRequest) {
       return NextResponse.json(
         {
           error:
-            "Você não pode mudar o próprio email, porque é com ele que você entra no editor. Peça a outro administrador.",
+            "You can't change your own email, because it is the one you sign in with. Ask another administrator.",
         },
         { status: 403 },
       );
@@ -90,11 +90,11 @@ export async function POST(request: NextRequest) {
 
     return NextResponse.json({
       success: true,
-      message: isNew ? "Membro adicionado" : "Membro atualizado",
+      message: isNew ? "Member added" : "Member updated",
     });
   } catch (error: unknown) {
     if (error instanceof NextResponse) return error;
-    const message = error instanceof Error ? error.message : "Erro ao salvar membro";
+    const message = error instanceof Error ? error.message : "Could not save the member";
     return NextResponse.json({ error: message }, { status: 500 });
   }
 }

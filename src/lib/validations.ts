@@ -64,17 +64,17 @@ const requireText = (
   label: string,
   value?: string | null
 ) => {
-  if (isBlank(value)) errors.push(`✖ ${label}: Campo obrigatório`);
+  if (isBlank(value)) errors.push(`✖ ${label}: Required`);
 };
 
 const requireEmail = (errors: string[], value?: string | null) => {
   if (isBlank(value) || !EMAIL_REGEX.test(value!)) {
-    errors.push("✖ Email: Email válido é obrigatório");
+    errors.push("✖ Email: A valid email is required");
     return;
   }
   if (value === "example@mail.com") {
     errors.push(
-      "✖ Email: Não é possível usar o email de exemplo. Use seu email real"
+      "✖ Email: The example email can't be used. Use your real email"
     );
   }
 };
@@ -86,12 +86,12 @@ const requireEnum = <T extends string>(
   allowed: readonly T[]
 ) => {
   if (isBlank(value)) {
-    errors.push(`✖ ${label}: Campo obrigatório`);
+    errors.push(`✖ ${label}: Required`);
     return;
   }
   if (!allowed.includes(value as T)) {
     errors.push(
-      `✖ ${label}: Deve ser exatamente uma das opções: "${allowed.join(
+      `✖ ${label}: Must be one of: "${allowed.join(
         '", "'
       )}"`
     );
@@ -106,18 +106,18 @@ const requireLengthRange = (
   max: number
 ) => {
   if (isBlank(value)) {
-    errors.push(`✖ ${label}: Campo obrigatório`);
+    errors.push(`✖ ${label}: Required`);
     return;
   }
 
   const len = value!.trim().length;
   if (len < min) {
     errors.push(
-      `✖ ${label}: Muito curta (${len} caracteres). Mínimo: ${min} caracteres`
+      `✖ ${label}: Too short (${len} characters). Minimum: ${min}`
     );
   } else if (len > max) {
     errors.push(
-      `✖ ${label}: Muito longa (${len} caracteres). Máximo: ${max} caracteres`
+      `✖ ${label}: Too long (${len} characters). Maximum: ${max}`
     );
   }
 };
@@ -129,13 +129,13 @@ const requireMinLength = (
   min: number
 ) => {
   if (isBlank(value)) {
-    errors.push(`✖ ${label}: Campo obrigatório`);
+    errors.push(`✖ ${label}: Required`);
     return;
   }
 
   const len = value!.length;
   if (len < min) {
-    errors.push(`✖ ${label}: Muito curta (${len} caracteres). Mínimo: ${min}`);
+    errors.push(`✖ ${label}: Too short (${len} characters). Minimum: ${min}`);
   }
 };
 
@@ -209,7 +209,7 @@ const validateLinkWithKeyword = (
   if (isBlank(str)) return; // empty is valid (means the link is not provided)
 
   if (!str.toLowerCase().includes(keyword.toLowerCase())) {
-    errors.push(`✖ ${label}: O link deve conter "${keyword}"`);
+    errors.push(`✖ ${label}: The link must contain "${keyword}"`);
   }
 };
 
@@ -226,7 +226,7 @@ const validateImmutableField = (
     return {
       valid: false,
       errors: [
-        `✖ ${fieldLabel}: Não é possível alterar o ${fieldLabel.toLowerCase()} de ${itemType}. O valor deve ser "${originalValue}"`,
+        `✖ ${fieldLabel}: The ${fieldLabel} of ${itemType} can't be changed. It must be "${originalValue}"`,
       ],
     };
   }
@@ -243,7 +243,7 @@ export function validateMemberEmailUnchanged(
     data.email ?? "",
     routeEmail,
     "Email",
-    "um perfil existente"
+    "an existing profile"
   );
 }
 
@@ -256,7 +256,7 @@ export function validateResearchIdUnchanged(
     data.id,
     originalId,
     "ID",
-    "uma research existente"
+    "an existing research"
   );
 }
 
@@ -265,7 +265,7 @@ export function validateToolIdUnchanged(
   data: ToolData,
   originalId: string
 ): ValidationResult {
-  return validateImmutableField(data.id, originalId, "ID", "um tool existente");
+  return validateImmutableField(data.id, originalId, "ID", "an existing tool");
 }
 
 export function validateResearchBeforeUpdate(
@@ -273,11 +273,11 @@ export function validateResearchBeforeUpdate(
 ): ValidationResult {
   const errors: string[] = [];
 
-  requireText(errors, "Campos obrigatórios: id", research?.id);
-  requireText(errors, "Campos obrigatórios: name", research?.name);
+  requireText(errors, "ID", research?.id);
+  requireText(errors, "Name", research?.name);
 
   if (!errors.length && isReservedId("RESEARCH", research?.id)) {
-    errors.push("✖ ID reservado. Use um ID único para a research.");
+    errors.push("✖ Reserved ID. Use a unique ID for the research.");
   }
 
   return result(errors);
@@ -286,11 +286,11 @@ export function validateResearchBeforeUpdate(
 export function validateToolBeforeUpdate(tool: ToolData): ValidationResult {
   const errors: string[] = [];
 
-  requireText(errors, "Campos obrigatórios: id", tool?.id);
-  requireText(errors, "Campos obrigatórios: name", tool?.name);
+  requireText(errors, "ID", tool?.id);
+  requireText(errors, "Name", tool?.name);
 
   if (!errors.length && isReservedId("TOOL", tool?.id)) {
-    errors.push("✖ ID reservado. Use um ID único para o tool.");
+    errors.push("✖ Reserved ID. Use a unique ID for the tool.");
   }
 
   return result(errors);
@@ -323,7 +323,7 @@ export function validateMemberData(member: TeamMemberData): ValidationResult {
   const errors: string[] = [];
   const limits = VALIDATION_LIMITS.MEMBER;
 
-  requireText(errors, "Nome", member.name);
+  requireText(errors, "Name", member.name);
   requireEmail(errors, member.email);
 
   requireEnum(errors, "Position", member.position, VALID_POSITIONS);
@@ -331,14 +331,14 @@ export function validateMemberData(member: TeamMemberData): ValidationResult {
     member.is_alumni !== undefined &&
     typeof member.is_alumni !== "boolean"
   ) {
-    errors.push("✖ is_alumni: Deve ser booleano (true ou false)");
+    errors.push("✖ Alumni: Must be true or false");
   }
 
   if (isBlank(member.imageUrl)) {
-    errors.push("✖ Image URL: Campo obrigatório");
+    errors.push("✖ Photo: Required");
   } else if (!validateImgboxUrl(member.imageUrl)) {
     errors.push(
-      "✖ Image URL: URL inválida. Use uma URL do imgbox.com ou uma URL de imagem válida"
+      "✖ Photo: Invalid image. Upload a JPG, JPEG or PNG"
     );
   }
 
@@ -355,11 +355,11 @@ export function validateMemberData(member: TeamMemberData): ValidationResult {
     member.researchInterests,
     limits.RESEARCH_INTERESTS_MIN,
     limits.RESEARCH_INTERESTS_MAX,
-    `✖ Research Interests: Pelo menos ${limits.RESEARCH_INTERESTS_MIN} interesses são obrigatórios`,
+    `✖ Research Interests: Add at least ${limits.RESEARCH_INTERESTS_MIN}`,
     (count) =>
-      `✖ Research Interests: Mínimo ${limits.RESEARCH_INTERESTS_MIN} interesses (você tem ${count})`,
+      `✖ Research Interests: Minimum ${limits.RESEARCH_INTERESTS_MIN} (you have ${count})`,
     (count) =>
-      `✖ Research Interests: Máximo ${limits.RESEARCH_INTERESTS_MAX} interesses (você tem ${count})`
+      `✖ Research Interests: Maximum ${limits.RESEARCH_INTERESTS_MAX} (you have ${count})`
   );
 
   validateCountRange(
@@ -367,41 +367,41 @@ export function validateMemberData(member: TeamMemberData): ValidationResult {
     member.technologies,
     limits.TECHNOLOGIES_MIN,
     limits.TECHNOLOGIES_MAX,
-    `✖ Technologies: Pelo menos ${limits.TECHNOLOGIES_MIN} tecnologias são obrigatórias`,
+    `✖ Technologies: Add at least ${limits.TECHNOLOGIES_MIN}`,
     (count) =>
-      `✖ Technologies: Mínimo ${limits.TECHNOLOGIES_MIN} tecnologias (você tem ${count})`,
+      `✖ Technologies: Minimum ${limits.TECHNOLOGIES_MIN} (you have ${count})`,
     (count) =>
-      `✖ Technologies: Máximo ${limits.TECHNOLOGIES_MAX} tecnologias (você tem ${count})`
+      `✖ Technologies: Maximum ${limits.TECHNOLOGIES_MAX} (you have ${count})`
   );
 
   const knowledgeCount = member.knowledge?.length ?? 0;
   if (knowledgeCount === 0) {
     errors.push(
-      `✖ knowledge: Pelo menos ${limits.KNOWLEDGE_MIN} área de conhecimento é obrigatória`
+      `✖ Knowledge: Add at least ${limits.KNOWLEDGE_MIN}`
     );
   } else if (knowledgeCount > limits.KNOWLEDGE_MAX) {
     errors.push(
-      `✖ knowledge: Máximo ${limits.KNOWLEDGE_MAX} áreas (você tem ${knowledgeCount})`
+      `✖ Knowledge: Maximum ${limits.KNOWLEDGE_MAX} (you have ${knowledgeCount})`
     );
   }
 
   const social = member.socialLinks || {};
   validateLinkWithKeyword(errors, "Lattes", social.lattes, "lattes");
-  validateLinkWithKeyword(errors, "Linkedin", social.linkedin, "linkedin");
-  validateLinkWithKeyword(errors, "Github", social.github, "github");
+  validateLinkWithKeyword(errors, "LinkedIn", social.linkedin, "linkedin");
+  validateLinkWithKeyword(errors, "GitHub", social.github, "github");
   validateLinkWithKeyword(
     errors,
-    "GoogleScholar",
+    "Google Scholar",
     social.googleScholar,
     "scholar"
   );
-  validateLinkWithKeyword(errors, "Orcid", social.orcid, "orcid");
+  validateLinkWithKeyword(errors, "ORCID", social.orcid, "orcid");
 
   // Validate birthday format if provided
   if (member.birthday && !isBlank(member.birthday)) {
     if (!validateBirthday(member.birthday)) {
       errors.push(
-        "✖ Birthday: Formato inválido. Use o formato DD/MM/YYYY (ex: 15/01/1990)"
+        "✖ Date of birth: Invalid format. Use DD/MM/YYYY (e.g. 15/01/1990)"
       );
     }
   }
@@ -419,38 +419,38 @@ export function validateToolData(tool: ToolData): ValidationResult {
   requireText(errors, "Name", tool.name);
 
   if (isBlank(tool.tagline)) {
-    errors.push("✖ Tagline: Campo obrigatório");
+    errors.push("✖ Tagline: Required");
   } else if (tool.tagline.length < limits.TAGLINE_MIN) {
     errors.push(
-      `✖ Tagline: Muito curta (${tool.tagline.length} caracteres). Mínimo: ${limits.TAGLINE_MIN}`
+      `✖ Tagline: Too short (${tool.tagline.length} characters). Minimum: ${limits.TAGLINE_MIN}`
     );
   } else if (tool.tagline.length > limits.TAGLINE_MAX) {
     errors.push(
-      `✖ Tagline: Muito longa (${tool.tagline.length} caracteres). Máximo: ${limits.TAGLINE_MAX}`
+      `✖ Tagline: Too long (${tool.tagline.length} characters). Maximum: ${limits.TAGLINE_MAX}`
     );
   }
 
   if (isBlank(tool.description)) {
-    errors.push("✖ Description: Campo obrigatório");
+    errors.push("✖ Description: Required");
   } else if (tool.description.length < limits.DESCRIPTION_MIN) {
     errors.push(
-      `✖ Description: Muito curta (${tool.description.length} caracteres). Mínimo: ${limits.DESCRIPTION_MIN}`
+      `✖ Description: Too short (${tool.description.length} characters). Minimum: ${limits.DESCRIPTION_MIN}`
     );
   }
 
   requireText(errors, "Category", tool.category);
 
   if (isBlank(tool.highlightImageUrl)) {
-    errors.push("✖ Highlight Image URL: Campo obrigatório");
+    errors.push("✖ Highlight Image URL: Required");
   } else if (!validateImgboxUrl(tool.highlightImageUrl)) {
-    errors.push("✖ Highlight Image URL: URL inválida");
+    errors.push("✖ Highlight Image URL: Invalid URL");
   }
 
   if (isBlank(tool.duration)) {
-    errors.push("✖ Duration: Campo obrigatório");
+    errors.push("✖ Duration: Required");
   } else if (!validateDuration(tool.duration)) {
     errors.push(
-      "✖ Duration: Formato inválido. Use 'Jan 2025 – present' ou 'Jan 2024 – Dec 2024'"
+      "✖ Duration: Invalid format. Use 'Jan 2025 – present' or 'Jan 2024 – Dec 2024'"
     );
   }
 
@@ -486,10 +486,10 @@ export function validateResearchData(research: ResearchData): ValidationResult {
   requireText(errors, "Highlight Image URL", research.highlightImageUrl);
 
   if (isBlank(research.duration)) {
-    errors.push("✖ Duration: Campo obrigatório");
+    errors.push("✖ Duration: Required");
   } else if (!validateDuration(research.duration)) {
     errors.push(
-      "✖ Duration: Formato inválido. Use 'Jan 2025 – present' ou 'Jan 2024 – Dec 2024'"
+      "✖ Duration: Invalid format. Use 'Jan 2025 – present' or 'Jan 2024 – Dec 2024'"
     );
   }
 

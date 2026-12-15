@@ -10,6 +10,7 @@ import {
   IconUserCircle,
 } from "@tabler/icons-react";
 import { useAuth } from "@/components/auth/AuthContext";
+import { useLeaveGuard } from "@/components/edit/UnsavedChanges";
 
 const SIZE = 36;
 
@@ -17,11 +18,13 @@ const SIZE = 36;
 // ações de admin ainda ficam no editor antigo.
 const profileHref = (email: string) =>
   `/editor/edit-content/team/${encodeURIComponent(email)}`;
-const ADMIN_HREF = "/editor";
+// A página atual vai junto, pro botão "Back to site" do editor voltar a ela.
+const adminHref = (from: string) => `/editor?from=${encodeURIComponent(from)}`;
 
 /** Ícone da header: leva ao login ou, com sessão, mostra a foto e o menu da conta. */
 export default function UserMenu({ iconColor }: { iconColor: string }) {
   const { user, isAdmin, loading, logout } = useAuth();
+  const guardLeave = useLeaveGuard();
   const pathname = usePathname();
 
   // Reserva o espaço pra header não "pular" enquanto a sessão carrega.
@@ -41,8 +44,8 @@ export default function UserMenu({ iconColor }: { iconColor: string }) {
         className="opacity-50 transition-opacity hover:opacity-100 focus-visible:opacity-100"
         size={SIZE}
         color={iconColor}
-        aria-label="Entrar (membros do AISE)"
-        title="Entrar (membros do AISE)"
+        aria-label="Sign in (AISE members)"
+        title="Sign in (AISE members)"
       >
         <IconUserCircle size={26} stroke={1.5} />
       </ActionIcon>
@@ -53,7 +56,7 @@ export default function UserMenu({ iconColor }: { iconColor: string }) {
     // zIndex acima da header fixa (1000)
     <Menu position="bottom-end" shadow="md" zIndex={1100}>
       <Menu.Target>
-        <UnstyledButton aria-label="Menu do usuário" style={{ borderRadius: "50%" }}>
+        <UnstyledButton aria-label="Account menu" style={{ borderRadius: "50%" }}>
           <Avatar
             src={user.picture}
             // Sem foto, mostra as iniciais.
@@ -73,7 +76,7 @@ export default function UserMenu({ iconColor }: { iconColor: string }) {
           <Text size="sm" truncate>
             {user.name || user.email}
           </Text>
-          <Text size="xs">{isAdmin ? "Admin" : "Membro"}</Text>
+          <Text size="xs">{isAdmin ? "Admin" : "Member"}</Text>
         </Menu.Label>
         <Menu.Divider />
         <Menu.Item
@@ -81,19 +84,22 @@ export default function UserMenu({ iconColor }: { iconColor: string }) {
           href={profileHref(user.email)}
           leftSection={<IconUser size={16} />}
         >
-          Meu perfil
+          My profile
         </Menu.Item>
         {isAdmin && (
           <Menu.Item
             component={Link}
-            href={ADMIN_HREF}
+            href={adminHref(pathname)}
             leftSection={<IconSettings size={16} />}
           >
-            Painel admin
+            Admin panel
           </Menu.Item>
         )}
-        <Menu.Item leftSection={<IconLogout size={16} />} onClick={logout}>
-          Sair
+        <Menu.Item
+          leftSection={<IconLogout size={16} />}
+          onClick={() => guardLeave(logout)}
+        >
+          Sign out
         </Menu.Item>
       </Menu.Dropdown>
     </Menu>

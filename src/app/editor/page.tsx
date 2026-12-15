@@ -1,6 +1,7 @@
 "use client";
 
-import { useState } from "react";
+import { useEffect, useState } from "react";
+import { useRouter } from "next/navigation";
 import {
   Box,
   Paper,
@@ -11,7 +12,7 @@ import {
   Group,
   Button,
 } from "@mantine/core";
-import { IconLogout } from "@tabler/icons-react";
+import { IconArrowLeft, IconLogout } from "@tabler/icons-react";
 import TabNavigation from "@/components/editor/TabNavigation";
 import TeamHomePage from "@/components/editor/home/TeamHomePage";
 import ResearchesHomePage from "@/components/editor/home/ResearchesHomePage";
@@ -19,11 +20,28 @@ import PublicationsHomePage from "@/components/editor/home/PublicationsHomePage"
 import ToolsHomePage from "@/components/editor/home/ToolsHomePage";
 import BirthdaysHomePage from "@/components/editor/home/birthdays/BirthdaysHomePage";
 import { useAuth } from "@/components/auth/AuthContext";
+import { safeSitePath } from "@/lib/safe-path";
+
+// Página do site de onde a pessoa abriu o editor. Fica guardada na aba porque
+// as telas internas do editor voltam pra /editor sem o ?from=.
+const FROM_KEY = "editorBackTo";
+
+function getBackHref(): string {
+  const from = new URLSearchParams(window.location.search).get("from");
+  if (from) sessionStorage.setItem(FROM_KEY, from);
+  return safeSitePath(from ?? sessionStorage.getItem(FROM_KEY), ["/editor", "/login"]);
+}
 
 export default function HomePage() {
   const { user, logout, isAdmin } = useAuth();
   // Estado para controlar qual aba está ativa
   const [activeTab, setActiveTab] = useState("team");
+  const router = useRouter();
+
+  // Guarda o ?from= assim que o editor abre, antes de alguma tela interna tirá-lo da URL.
+  useEffect(() => {
+    getBackHref();
+  }, []);
 
   // Função para renderizar o conteúdo baseado na aba ativa
   const renderTabContent = () => {
@@ -80,15 +98,26 @@ export default function HomePage() {
                   AISE Web Editor
                 </Title>
               </Box>
-              <Button
-                variant="subtle"
-                color="var(--primary)"
-                leftSection={<IconLogout size={16} />}
-                onClick={logout}
-                size="sm"
-              >
-                Logout
-              </Button>
+              <Group gap="xs">
+                <Button
+                  onClick={() => router.push(getBackHref())}
+                  variant="subtle"
+                  color="var(--primary)"
+                  leftSection={<IconArrowLeft size={16} />}
+                  size="sm"
+                >
+                  Back to site
+                </Button>
+                <Button
+                  variant="subtle"
+                  color="var(--primary)"
+                  leftSection={<IconLogout size={16} />}
+                  onClick={logout}
+                  size="sm"
+                >
+                  Logout
+                </Button>
+              </Group>
             </Group>
             <Group justify="space-between">
               <Text size="sm" c="dimmed">

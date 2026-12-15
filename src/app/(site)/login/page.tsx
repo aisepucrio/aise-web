@@ -13,6 +13,7 @@ import {
 } from "@mantine/core";
 import { IconAlertCircle } from "@tabler/icons-react";
 import { useAuth } from "@/components/auth/AuthContext";
+import { safeSitePath } from "@/lib/safe-path";
 
 declare global {
   interface Window {
@@ -23,19 +24,7 @@ declare global {
 /** Página em que a pessoa estava antes do login (?next=); sem ela, a home. */
 function getDestination(): string {
   const next = new URLSearchParams(window.location.search).get("next");
-  if (!next) return "/";
-  try {
-    // Só caminhos do próprio site: um link com endereço de fora não pode usar
-    // o nosso login para levar a pessoa a outro lugar.
-    const url = new URL(next, window.location.origin);
-    const isOurs =
-      url.origin === window.location.origin &&
-      !url.pathname.startsWith("//") && // "//site.com" também é endereço de fora
-      url.pathname !== "/login";
-    return isOurs ? url.pathname + url.search : "/";
-  } catch {
-    return "/";
-  }
+  return safeSitePath(next, ["/login"]);
 }
 
 export default function LoginPage() {
@@ -60,11 +49,11 @@ export default function LoginPage() {
       // Sucesso: o efeito acima leva pra página certa.
       if (!success) {
         setError(
-          "Falha na autenticação. Por favor, verifique se seu email está autorizado.",
+          "Sign-in failed. Please check that your email is registered.",
         );
       }
     } catch {
-      setError("Ocorreu um erro durante o login. Por favor, tente novamente.");
+      setError("Something went wrong while signing in. Please try again.");
     }
   };
 
@@ -72,7 +61,7 @@ export default function LoginPage() {
   // button is unreliable in Safari/macOS.
   useEffect(() => {
     const script = document.createElement("script");
-    script.src = "https://accounts.google.com/gsi/client";
+    script.src = "https://accounts.google.com/gsi/client?hl=en";
     script.async = true;
     script.defer = true;
     document.body.appendChild(script);
@@ -88,6 +77,7 @@ export default function LoginPage() {
           size: "large",
           text: "signin_with",
           shape: "rectangular",
+          locale: "en",
           width: googleButtonRef.current.offsetWidth || 360,
         });
       }
@@ -131,10 +121,10 @@ export default function LoginPage() {
                   marginBottom: 8,
                 }}
               >
-                Entrar no AISE
+                Sign in to AISE
               </Title>
               <Text size="sm" c="dimmed">
-                Entre com sua conta Google
+                Use your Google account
               </Text>
             </Box>
 
@@ -142,7 +132,7 @@ export default function LoginPage() {
               <Alert
                 icon={<IconAlertCircle size={16} />}
                 color="red"
-                title="Falha no Login"
+                title="Sign-in failed"
               >
                 {error}
               </Alert>
@@ -151,11 +141,11 @@ export default function LoginPage() {
             <Box ref={googleButtonRef} style={{ minHeight: 40, width: "100%" }} />
 
             <Text size="xs" c="dimmed" ta="center">
-              Apenas membros autorizados do AISE Lab podem entrar.
+              Only registered AISE Lab members can sign in.
               <br />
-              Contate seu administrador se precisar de acesso.
+              Contact an administrator if you need access.
               <br />
-              Depois do login você volta para a página em que estava.
+              You will return to the page you were on.
             </Text>
           </Stack>
         </Paper>

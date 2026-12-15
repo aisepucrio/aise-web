@@ -93,7 +93,7 @@ export default function ImageUploadModal({
       IMAGE_EXTENSIONS.some((extension) => fileName.endsWith(extension));
 
     if (!isValid) {
-      setError("Selecione uma imagem JPG, JPEG ou PNG.");
+      setError("Select a JPG, JPEG or PNG image.");
       reset(true);
       return;
     }
@@ -104,7 +104,7 @@ export default function ImageUploadModal({
 
   const submitImage = async () => {
     if (!selectedFile) {
-      setError("Escolha uma imagem antes de continuar.");
+      setError("Choose an image first.");
       return;
     }
 
@@ -124,7 +124,7 @@ export default function ImageUploadModal({
       );
 
       if (!response.success || !response.imageUrl) {
-        throw new Error(response.error || "Falha ao converter a imagem.");
+        throw new Error(response.error || "Could not process the image.");
       }
 
       onChange(response.imageUrl);
@@ -133,7 +133,7 @@ export default function ImageUploadModal({
       setError(
         uploadError instanceof Error
           ? uploadError.message
-          : "Não foi possível enviar a imagem. Tente novamente.",
+          : "Could not upload the image. Please try again.",
       );
     } finally {
       setIsUploading(false);
@@ -153,14 +153,14 @@ export default function ImageUploadModal({
       <Modal
         opened={opened}
         onClose={handleClose}
-        title="Upload de nova imagem"
+        title="Upload a new image"
         centered
         size="lg"
+        zIndex={1200} // acima da header fixa do site
       >
         <Stack gap="md">
           <Text size="sm" c="dimmed">
-            Envie uma imagem JPG, JPEG ou PNG. Depois de selecionar, clique em
-            salvar para aplicar a nova imagem.
+            Choose a JPG, JPEG or PNG image, then click Use image to apply it.
           </Text>
 
           {error && (
@@ -188,7 +188,7 @@ export default function ImageUploadModal({
                 <>
                   <img
                     src={preview}
-                    alt="Preview da imagem selecionada"
+                    alt="Preview of the selected image"
                     style={{
                       display: "block",
                       width: "100%",
@@ -198,7 +198,7 @@ export default function ImageUploadModal({
                     }}
                   />
                   <Text size="sm" fw={500}>
-                    {previewUrl ? "Preview da nova imagem selecionada" : "Imagem atual"}
+                    {previewUrl ? "Preview of the new image" : "Current image"}
                   </Text>
                   {selectedFile && (
                     <Text size="xs" c="dimmed">
@@ -217,9 +217,9 @@ export default function ImageUploadModal({
                     <IconUpload size={28} />
                   </ThemeIcon>
                   <Stack gap={2} align="center">
-                    <Text fw={600}>Nenhuma imagem selecionada</Text>
+                    <Text fw={600}>No image selected</Text>
                     <Text size="sm" c="dimmed" ta="center">
-                      Clique abaixo para escolher uma imagem do computador.
+                      Click below to choose an image from your device.
                     </Text>
                   </Stack>
                 </>
@@ -231,14 +231,14 @@ export default function ImageUploadModal({
                 leftSection={<IconUpload size={16} />}
                 onClick={() => inputRef.current?.click()}
               >
-                Escolher imagem
+                Choose image
               </Button>
             </Stack>
           </Paper>
 
           <Group justify="center">
             <Button variant="default" onClick={handleClose}>
-              Cancelar
+              Cancel
             </Button>
 
             <Button
@@ -248,7 +248,7 @@ export default function ImageUploadModal({
               loading={isUploading}
               disabled={!selectedFile}
             >
-              Salvar imagem
+              Use image
             </Button>
           </Group>
         </Stack>

@@ -2,11 +2,20 @@
 
 import { useEffect, useState } from "react";
 import { useParams, useRouter } from "next/navigation";
-import { Container, Box, Text, Loader, Center, Stack } from "@mantine/core";
+import { Container, Box, Text, Loader, Center, Group, Stack } from "@mantine/core";
 import { useMediaQuery } from "@mantine/hooks";
 import BackButton from "@/components/main/BackButton";
 import FlickeringGrid from "@/components/main/FlickeringGrid";
 import { TeamMemberProfile, TeamMember as TeamMemberType } from "@/components/ui";
+import { useAuth } from "@/components/auth/AuthContext";
+import { EditBar, EditButton } from "@/components/edit/EditControls";
+import TeamMemberForm from "@/components/edit/team/TeamMemberForm";
+import { useLeaveGuard } from "@/components/edit/UnsavedChanges";
+import { useEditMode } from "@/components/edit/useEditMode";
+import { authFetchJson } from "@/components/editor/lib/auth-fetch";
+import { canEditMember, isOwnProfile } from "@/lib/permissions";
+import type { TeamMemberData } from "@/lib/types";
+import { validateMemberData } from "@/lib/validations";
 
 // Tipos essenciais
 // Local TeamMember type is compatible with the one exported by the profile component
@@ -64,7 +73,7 @@ const useTeamMember = (slug: string) => {
     };
   }, [slug]);
 
-  return { member, isLoading };
+  return { member, setMember, isLoading };
 };
 
 // (SocialLinks was moved into the external TeamMemberProfile component)
@@ -73,7 +82,41 @@ export default function TeamMemberPage() {
   const params = useParams<{ name?: string }>();
   const router = useRouter();
   const slug = (params?.name ?? "") as string;
-  const { member, isLoading } = useTeamMember(slug);
+  const { member, setMember, isLoading } = useTeamMember(slug);
+  const { user, refreshUser } = useAuth();
+  const guardLeave = useLeaveGuard();
+  const email = member?.email ?? "";
+
+  const edit = useEditMode<TeamMemberData>({
+    load: async () => {
+      const { team } = await authFetchJson<{ team: TeamMemberData[] }>(
+        "/api/team?scope=editor",
+      );
+      const data = team.find((m) => m.email === email);
+      if (!data) throw new Error("You don't have permission to edit this profile.");
+      return data;
+    },
+    validate: validateMemberData,
+    save: async (draft, original) => {
+      await authFetchJson("/api/team", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          ...draft,
+          isNew: false,
+          originalItemId: original.email,
+        }),
+      });
+      setMember(draft);
+      // O nome e a foto também aparecem no header.
+      if (isOwnProfile(user, original.email)) await refreshUser();
+      // O endereço da página vem do nome.
+      const newSlug = generateSlug(draft.name);
+      if (newSlug !== slug) router.replace(`/team/${newSlug}`);
+    },
+  });
+  const canEdit = member !== null && canEditMember(user, email);
+  const draft = canEdit ? edit.draft : null;
   const isMobile = useMediaQuery("(max-width: 62em)");
   const [gridKey, setGridKey] = useState(0);
 
@@ -149,12 +192,30 @@ export default function TeamMemberPage() {
 
       <Container size="xl" style={{ position: "relative", zIndex: 1 }}>
         {/* Back button */}
-        <BackButton onClick={() => router.push("/team")}>
-          Back to Team
-        </BackButton>
+        <Group justify="space-between" align="flex-start" pr={16}>
+          <BackButton onClick={() => guardLeave(() => router.push("/team"))}>
+            Back to Team
+          </BackButton>
+          {canEdit && !draft && (
+            <EditButton edit={edit}>
+              {isOwnProfile(user, email) ? "Edit my profile" : "Edit profile"}
+            </EditButton>
+          )}
+        </Group>
 
-        <TeamMemberProfile member={member} />
+        {draft ? (
+          <TeamMemberForm
+            draft={draft}
+            setField={edit.setField}
+            isSaving={edit.isSaving}
+            emailLocked={isOwnProfile(user, email)}
+          />
+        ) : (
+          <TeamMemberProfile member={member} />
+        )}
       </Container>
+
+      {draft && <EditBar edit={edit} label={`${member.name}'s profile`} />}
     </Box>
   );
 }
