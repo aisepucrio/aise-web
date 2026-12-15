@@ -1,89 +1,15 @@
 "use client";
 
-import { useEffect, useState } from "react";
-import { Text, Loader, Center, Stack } from "@mantine/core";
+import { useMemo } from "react";
+import { Text, Center } from "@mantine/core";
 import { useMediaQuery } from "@mantine/hooks";
 import { Carousel } from "@/components/ui";
-import { PersonCard, PersonCardProps } from "@/components/ui";
+import { InactiveMemberWrapper, PersonCard } from "@/components/ui";
 import SectionWithHeader from "@/components/main/home/SectionWithHeader";
 import homeContent from "@/../public/json/home.json";
 import { sortTeamMembers } from "@/components/main/lib/Utils";
 
-interface TeamMember {
-  name: string;
-  position: string;
-  imageUrl: string;
-  description: string;
-}
-
-interface TeamData {
-  team: TeamMember[];
-}
-
-// Hook personalizado para carregar dados do time
-const useTeamData = () => {
-  const [teamData, setTeamData] = useState<PersonCardProps[]>([]);
-  const [isLoading, setIsLoading] = useState(true);
-  const [hasError, setHasError] = useState(false);
-
-  useEffect(() => {
-    let mounted = true;
-
-    const loadTeamData = async () => {
-      try {
-        const res = await fetch("/api/team", {
-          cache: "no-store",
-        });
-
-        if (!res.ok) {
-          throw new Error("Failed to load team data");
-        }
-
-        const data: TeamData = await res.json();
-
-        // Ordena por position (tag) usando ordem customizada e depois alfabeticamente por nome
-        const sortedTeam = sortTeamMembers(data.team);
-
-        // Converter dados para formato do PersonCard
-        const formatted: PersonCardProps[] = sortedTeam.map((member) => ({
-          name: member.name,
-          position: member.position,
-          imageUrl: member.imageUrl,
-          description: member.description,
-        }));
-
-        if (mounted) {
-          setHasError(false);
-          setTeamData(formatted);
-        }
-      } catch {
-        if (mounted) {
-          setHasError(true);
-          setTeamData([]);
-        }
-      } finally {
-        if (mounted) {
-          setIsLoading(false);
-        }
-      }
-    };
-
-    loadTeamData();
-
-    return () => {
-      mounted = false;
-    };
-  }, []);
-
-  return { teamData, isLoading, hasError };
-};
-
-// Componente de loading
-const LoadingState = () => (
-  <Center h={400}>
-    <Loader size="lg" color="var(--primary)" />
-  </Center>
-);
+import type { LegacyTeamMember } from "@shared/db";
 
 // Componente de estado vazio
 const EmptyState = () => (
@@ -94,17 +20,9 @@ const EmptyState = () => (
   </Center>
 );
 
-const ErrorState = () => (
-  <Center h={200}>
-    <Stack gap={4} align="center">
-      <Text fw={600}>Error loading team</Text>
-    </Stack>
-  </Center>
-);
-
-export default function TeamSection() {
-  const { teamData, isLoading, hasError } = useTeamData();
+export default function TeamSection({ team }: { team: LegacyTeamMember[] }) {
   const isMobile = useMediaQuery("(max-width: 62em)");
+  const cards = useMemo(() => sortTeamMembers(team), [team]);
 
   return (
     <SectionWithHeader
@@ -114,11 +32,7 @@ export default function TeamSection() {
       isMobile={isMobile}
       paperProps={{ px: 8 }}
     >
-      {isLoading ? (
-        <LoadingState />
-      ) : hasError ? (
-        <ErrorState />
-      ) : teamData.length > 0 ? (
+      {cards.length > 0 ? (
         <Carousel
           autoPlay
           autoPlayInterval={5000}
@@ -128,12 +42,19 @@ export default function TeamSection() {
           itemsPerView={4}
           itemsPerViewMobile={1}
         >
-          {teamData.map((person, index) => (
-            <PersonCard
-              key={`${person.name}-${index}`}
-              {...person}
-              cardWidth={isMobile ? 200 : 280}
-            />
+          {cards.map((member, index) => (
+            <InactiveMemberWrapper
+              key={`${member.name}-${index}`}
+              inactive={member.is_active === false}
+            >
+              <PersonCard
+                name={member.name}
+                position={member.position}
+                imageUrl={member.imageUrl}
+                description={member.description}
+                cardWidth={isMobile ? 200 : 280}
+              />
+            </InactiveMemberWrapper>
           ))}
         </Carousel>
       ) : (

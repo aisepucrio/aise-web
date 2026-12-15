@@ -31,15 +31,6 @@ import { Carousel } from "./Carousel";
 import { useMediaQuery } from "@mantine/hooks";
 
 // Types
-export interface ResearchPublication {
-  title: string;
-  link?: string;
-  authors_list?: string;
-  publication_place?: string;
-  citation_number?: number;
-  year?: number;
-}
-
 export interface ResearchProject {
   name: string;
   imageUrl: string;
@@ -49,18 +40,10 @@ export interface ResearchProject {
 export interface ResearchData {
   name: string;
   shortDescription: string;
-  description: string;
   longDescription?: string;
   imageUrl: string;
   duration: string;
   projects?: ResearchProject[];
-}
-
-export interface ResearchTool {
-  id: string;
-  name: string;
-  imageUrl?: string;
-  description?: string;
 }
 
 export interface ResearchDetailViewProps {

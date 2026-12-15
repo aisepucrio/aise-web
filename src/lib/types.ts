@@ -21,6 +21,7 @@ export interface TeamMemberData {
 }
 
 export interface Publication {
+  id?: number;
   title: string;
   link: string;
   authors_list: string;
@@ -38,6 +39,7 @@ export interface ResearchData {
   highlightImageUrl: string;
   duration: string;
   projects?: Array<{
+    id?: number;
     name: string;
     imageUrl: string;
     description: string;

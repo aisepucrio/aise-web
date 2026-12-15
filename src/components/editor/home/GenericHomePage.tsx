@@ -29,7 +29,7 @@ interface GenericHomePageProps<T> {
 
   // Configurações de API
   apiEndpoint: string;
-  /** Opção "criar novo" no topo do dropdown; sem ela, só lista os existentes. */
+  /** Opção "novo item" no topo do dropdown; omitir quando não se cria por aqui. */
   newItem?: { value: string; label: string; route: string };
 
   // Funções de mapeamento
@@ -90,8 +90,7 @@ export default function GenericHomePage<T>({
     setLoading(true);
 
     try {
-      if (selectedValue === newItem?.value) {
-        // Novo item - redireciona para criar
+      if (newItem && selectedValue === newItem.value) {
         router.push(newItem.route);
       } else {
         // Item existente - redireciona com ID/email
@@ -143,9 +142,7 @@ export default function GenericHomePage<T>({
             error={error}
             searchable
             data={[
-              ...(newItem
-                ? [{ value: newItem.value, label: newItem.label }]
-                : []),
+              ...(newItem ? [{ value: newItem.value, label: newItem.label }] : []),
               ...items.map((item) => ({
                 value: getItemValue(item),
                 label: getItemLabel(item),

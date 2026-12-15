@@ -5,6 +5,7 @@ import { Card, Text, Box, ActionIcon, MantineProvider } from "@mantine/core";
 import { IconArrowRight } from "@tabler/icons-react";
 import { motion } from "framer-motion";
 import { useMediaQuery } from "@mantine/hooks";
+import { generateSlug } from "@/components/main/lib/Utils";
 
 export interface PersonCardProps {
   name: string;
@@ -27,17 +28,6 @@ const overlayVariants = {
     y: 0,
     transition: { type: "spring", stiffness: 320, damping: 22 },
   },
-};
-
-// Generate URL-friendly slug from name
-const generateSlug = (name: string): string => {
-  return name
-    .toLowerCase()
-    .normalize("NFD")
-    .replace(/[\u0300-\u036f]/g, "") // Remove accents
-    .replace(/[^a-z0-9\s-]/g, "") // Remove special characters
-    .trim()
-    .replace(/\s+/g, "-"); // Replace spaces with hyphens
 };
 
 export const PersonCard: React.FC<PersonCardProps> = ({

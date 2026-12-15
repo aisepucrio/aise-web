@@ -1,6 +1,6 @@
 import { NextRequest, NextResponse } from "next/server";
 import { authenticateWithGoogle } from "@/lib/auth-server";
-import { createSessionToken, setSessionCookie } from "@/lib/session-token";
+import { setSessionCookie } from "@/lib/session";
 import { requireCSRF } from "@/lib/csrf-protection";
 
 export const runtime = "nodejs";
@@ -25,7 +25,7 @@ export async function POST(request: NextRequest) {
     }
 
     const response = NextResponse.json({ email: session.email, role: session.role });
-    setSessionCookie(response, await createSessionToken(session));
+    await setSessionCookie(response, session.userId, session.picture);
     return response;
   } catch (error: unknown) {
     if (error instanceof NextResponse) return error;

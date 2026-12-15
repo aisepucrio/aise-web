@@ -22,7 +22,6 @@ export interface ResearchCardData {
   id: string;
   name: string;
   shortDescription: string;
-  description: string;
   highlightImageUrl: string;
   duration: string;
   projects?: any[];

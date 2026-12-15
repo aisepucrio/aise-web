@@ -27,7 +27,7 @@
     "framer-motion": "^12.23.24",
     "google-auth-library": "^10.5.0",
     "googleapis": "^164.1.0",
-    "jose": "^6.2.18",
+    "jose": "6.2.18",
     "next": "^16.4.6",
     "react": "19.2.0",
     "react-dom": "19.2.0",

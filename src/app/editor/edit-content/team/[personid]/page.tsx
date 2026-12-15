@@ -20,7 +20,7 @@ import { TeamMemberProfile } from "@/components/ui";
 import { authFetchJson } from "@/components/editor/lib/auth-fetch";
 import { useAuth } from "@/components/auth/AuthContext";
 import TeamFormEditor from "@/components/editor/edit-content/TeamFormEditor";
-import AdminRoleToggle from "@/components/editor/AdminRoleToggle";
+import UserAccessControls from "@/components/editor/UserAccessControls";
 import DeleteUserButton from "@/components/editor/DeleteUserButton";
 
 export default function EditContentPage() {
@@ -45,7 +45,7 @@ export default function EditContentPage() {
     parsedData,
     validation,
     lastSaved,
-    isAutoSaving,
+    hasUnsavedChanges,
     updateField, // foi criado, e como os outros, foi desestruturado do hook
     handleSave,
     handleReset,
@@ -60,15 +60,17 @@ export default function EditContentPage() {
       const member = members.find(
         (m: any) => m.email.toLowerCase() === id.toLowerCase(),
       );
-      return member || null;
+      if (!member) return null;
+      // is_active só muda pelo toggle "Ativo"; fora do JSON pra não parecer editável.
+      const editable = { ...member };
+      delete editable.is_active;
+      return editable;
     },
     validate: validateMemberData,
     validateExisting: (data, id) =>
       isOwnProfile
         ? validateMemberEmailUnchanged(data, id)
         : { valid: true, errors: [] },
-    requiresManualSave: (data, id) =>
-      data.email.trim().toLowerCase() !== id.toLowerCase(),
     isNewItemId: (id) => id === "new" || !id || id === "undefined",
     getItemUrl: (data) =>
       `/editor/edit-content/team/${encodeURIComponent(data.email.trim().toLowerCase())}`,
@@ -94,12 +96,12 @@ export default function EditContentPage() {
       onReset={handleReset}
       isSaving={isSaving}
       lastSaved={lastSaved}
-      isAutoSaving={isAutoSaving}
+      hasUnsavedChanges={hasUnsavedChanges}
       formEditor={
         // novo bloco incluido (formEditor), para o formulário
         parsedData ? (
           <Stack gap="md">
-            {isAdmin && !isNewItem && <AdminRoleToggle email={personId} />}
+            {isAdmin && !isNewItem && <UserAccessControls email={personId} />}
             {isAdmin && !isNewItem && <DeleteUserButton email={personId} />}
             <TeamFormEditor
               data={parsedData}

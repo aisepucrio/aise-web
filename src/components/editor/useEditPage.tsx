@@ -1,11 +1,11 @@
 "use client";
 
 /**
- * Hook genérico reutilizável para páginas de edição
- * Elimina código duplicado entre Team, Tools e Researches
+ * Hook genérico das páginas de edição (Team, Tools e Researches): carrega o
+ * item, mantém o JSON editado, valida e salva (no botão ou automaticamente).
  */
 
-import { useState, useEffect, useMemo } from "react";
+import { useState, useEffect, useMemo, useRef } from "react";
 import { useRouter } from "next/navigation";
 import { notifications } from "@mantine/notifications";
 import { IconCheck, IconX } from "@tabler/icons-react";
@@ -28,6 +28,11 @@ function notifySessionExpired(error: unknown): boolean {
   return true;
 }
 
+// Salva sozinho depois que o usuário passa esse tempo sem editar.
+const AUTOSAVE_DELAY_MS = 8000;
+
+type ValidationResult = { valid: boolean; errors: string[] };
+
 export interface UseEditPageOptions<T> {
   /** ID do item sendo editado (email, tool id, research id) */
   itemId: string;
@@ -35,36 +40,29 @@ export interface UseEditPageOptions<T> {
   /** Nome do tipo de item para mensagens ("membro", "tool", "research") */
   itemType: string;
 
-  /** Endpoint da API para buscar dados ("/api/team", "/api/tools", etc) */
+  /** Endpoint da API usado para salvar ("/api/team", "/api/tools", etc) */
   apiEndpoint: string;
 
   /** Dados de exemplo para novos items */
   exampleData: T;
 
-  /** Função para buscar item específico */
-  fetchItem?: (itemId: string) => Promise<T | null>;
+  /** Busca o item existente; null se não existir */
+  fetchItem: (itemId: string) => Promise<T | null>;
 
-  /** Função de validação customizada */
-  validate: (data: T) => { valid: boolean; errors: string[] };
+  /** Validação do formulário */
+  validate: (data: T) => ValidationResult;
 
-  /** Validação adicional para items não-novos */
-  validateExisting?: (
-    data: T,
-    itemId: string,
-  ) => { valid: boolean; errors: string[] };
-
-  /** Mudanças que só podem ser salvas pelo botão, nunca pelo autosave */
-  requiresManualSave?: (data: T, itemId: string) => boolean;
+  /** Validação adicional para items já existentes */
+  validateExisting?: (data: T, itemId: string) => ValidationResult;
 
   /** Indica se é um novo item baseado no ID */
   isNewItemId?: (itemId: string) => boolean;
 
-  /** Função para construir URL do item (usado para redirecionar após criar novo) */
+  /** URL do item a partir dos dados (usada para redirecionar depois de salvar) */
   getItemUrl?: (data: T) => string;
 }
 
 export interface UseEditPageReturn<T> {
-  // Estado
   jsonText: string;
   setJsonText: (text: string) => void;
   itemData: T | null;
@@ -75,16 +73,13 @@ export interface UseEditPageReturn<T> {
   editMode: "json" | "form";
   setEditMode: (mode: "json" | "form") => void;
 
-  // Dados parseados e validação
   parsedData: T | null;
-  validation: { valid: boolean; errors: string[] };
+  validation: ValidationResult;
 
-  // Autosave
   lastSaved: Date | null;
-  isAutoSaving: boolean;
+  hasUnsavedChanges: boolean;
 
-  // Ações
-  updateField: (field: keyof T, value: any) => void;
+  updateField: (field: keyof T, value: unknown) => void;
   handleSave: () => Promise<void>;
   handleReset: () => void;
 }
@@ -97,60 +92,40 @@ export function useEditPage<T>({
   fetchItem,
   validate,
   validateExisting,
-  requiresManualSave,
   isNewItemId = (id) => id === "new" || id.startsWith("new-"),
   getItemUrl,
 }: UseEditPageOptions<T>): UseEditPageReturn<T> {
   const router = useRouter();
 
   const [jsonText, setJsonText] = useState("");
+  // JSON que o servidor já tem (o carregado ou o último salvo): o que for
+  // diferente disso é alteração pendente.
+  const [savedText, setSavedText] = useState("");
   const [itemData, setItemData] = useState<T | null>(null);
   const [isLoading, setIsLoading] = useState(true);
   const [isSaving, setIsSaving] = useState(false);
   const [isNewItem, setIsNewItem] = useState(false);
-  const [jsonError, setJsonError] = useState<string | null>(null);
   const [editMode, setEditMode] = useState<"json" | "form">("form");
   const [lastSaved, setLastSaved] = useState<Date | null>(null);
-  const [isAutoSaving, setIsAutoSaving] = useState(false);
-  const [lastManualSave, setLastManualSave] = useState<Date | null>(null);
+  // Evita dois saves ao mesmo tempo (o botão e o automático).
+  const savingRef = useRef(false);
 
   // Carrega os dados do item
   useEffect(() => {
     const loadItemData = async () => {
       setIsLoading(true);
       try {
-        if (isNewItemId(itemId)) {
-          // Novo item - usa dados de exemplo
-          setItemData(exampleData);
-          setJsonText(JSON.stringify(exampleData, null, 2));
-          setIsNewItem(true);
-        } else if (fetchItem) {
-          // Busca item existente usando função customizada
-          const item = await fetchItem(itemId);
-          if (item) {
-            setItemData(item);
-            setJsonText(JSON.stringify(item, null, 2));
-            setIsNewItem(false);
-          } else {
-            throw new Error(`${itemType} não encontrado`);
-          }
-        } else {
-          // Busca item da API genérica
-          // authFetchJson returns parsed JSON directly (throws on error)
-          const data = await authFetchJson(apiEndpoint);
-          const items = data[Object.keys(data)[0]] || [];
-          const item = items.find(
-            (t: any) => t.id === itemId || t.email === itemId,
-          );
-
-          if (item) {
-            setItemData(item);
-            setJsonText(JSON.stringify(item, null, 2));
-            setIsNewItem(false);
-          } else {
-            throw new Error(`${itemType} não encontrado`);
-          }
+        const isNew = isNewItemId(itemId);
+        const item = isNew ? exampleData : await fetchItem(itemId);
+        if (!item) {
+          throw new Error(`${itemType} não encontrado`);
         }
+
+        const text = JSON.stringify(item, null, 2);
+        setItemData(item);
+        setJsonText(text);
+        setSavedText(text);
+        setIsNewItem(isNew);
       } catch (error) {
         console.error("Erro ao carregar dados:", error);
         notifications.show({
@@ -167,163 +142,67 @@ export function useEditPage<T>({
     if (itemId) {
       loadItemData();
     }
-  }, [
-    itemId,
-    itemType,
-    apiEndpoint,
-    exampleData,
-    fetchItem,
-    isNewItemId,
-    router,
-  ]);
+  }, [itemId, itemType, exampleData, fetchItem, isNewItemId, router]);
 
-  // Autosave: monitora mudanças no JSON e salva após 5 segundos de inatividade
-  useEffect(() => {
-    // Se estiver carregando ou já salvando, não inicia autosave
-    if (isLoading || isSaving || isAutoSaving) {
-      return;
-    }
-
-    // Não faz autosave para novos items ou JSON inválido
-    if (isNewItem || !parsedData || !validation.valid) {
-      return;
-    }
-
-    // Agenda novo autosave após 5 segundos
-    const timer = setTimeout(() => {
-      performAutoSave();
-    }, 5000);
-
-    // Cleanup
-    return () => {
-      clearTimeout(timer);
-    };
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [jsonText, isNewItem, isLoading]);
-
-  // Parse do JSON em tempo real
   const parsedData = useMemo<T | null>(() => {
     try {
-      const parsed = JSON.parse(jsonText);
-      setJsonError(null);
-      return parsed as T;
-    } catch (error) {
-      if (jsonText.trim() !== "") {
-        setJsonError("JSON inválido");
-      }
+      return JSON.parse(jsonText) as T;
+    } catch {
       return null;
     }
   }, [jsonText]);
 
-  // Atualiza um campo específico (modo formulário)
-  const updateField = (field: keyof T, value: any) => {
-    if (!parsedData) return;
+  const jsonError =
+    parsedData === null && jsonText.trim() !== "" ? "JSON inválido" : null;
 
-    const updated = { ...parsedData, [field]: value };
-    setJsonText(JSON.stringify(updated, null, 2));
-  };
-
-  // Validação dos dados
-  const validation = useMemo(() => {
+  const validation = useMemo<ValidationResult>(() => {
     if (!parsedData) return { valid: false, errors: ["JSON inválido"] };
 
     const baseValidation = validate(parsedData);
+    if (isNewItem || !validateExisting) return baseValidation;
 
-    // Validação adicional para items existentes
-    if (!isNewItem && validateExisting) {
-      const existingValidation = validateExisting(parsedData, itemId);
-      if (!existingValidation.valid) {
-        return {
-          valid: false,
-          errors: [...baseValidation.errors, ...existingValidation.errors],
-        };
-      }
-    }
-
-    return baseValidation;
+    const existingValidation = validateExisting(parsedData, itemId);
+    return {
+      valid: baseValidation.valid && existingValidation.valid,
+      errors: [...baseValidation.errors, ...existingValidation.errors],
+    };
   }, [parsedData, validate, validateExisting, isNewItem, itemId]);
 
-  // Autosave - salva automaticamente após inatividade
-  const performAutoSave = async () => {
-    if (!parsedData || !validation.valid || isNewItem) {
-      return; // Não faz autosave se dados inválidos ou item novo
-    }
-    if (requiresManualSave?.(parsedData, itemId)) return;
+  const hasUnsavedChanges = !isLoading && jsonText !== savedText;
 
-    // Verifica se passaram pelo menos 10 segundos desde o último save manual
-    if (lastManualSave) {
-      const secondsSinceManualSave =
-        (new Date().getTime() - lastManualSave.getTime()) / 1000;
-      if (secondsSinceManualSave < 10) {
-        return; // Não faz autosave se ainda não passaram 10 segundos
+  // Email/id trocado muda a URL do item: aí só o botão salva, porque ele
+  // redireciona para a URL nova.
+  const identityChanged = Boolean(
+    getItemUrl &&
+      itemData &&
+      parsedData &&
+      getItemUrl(parsedData) !== getItemUrl(itemData),
+  );
+
+  const save = async ({ isAutosave }: { isAutosave: boolean }) => {
+    if (savingRef.current) return;
+
+    if (!parsedData || !validation.valid) {
+      // No automático o badge "Inválido" já avisa; só o botão mostra o erro.
+      if (!isAutosave) {
+        notifications.show({
+          title: "Erro de Validação",
+          message: validation.errors.join(", "),
+          color: "red",
+          icon: <IconX />,
+        });
       }
-    }
-
-    setIsAutoSaving(true);
-
-    try {
-      // authFetchJson returns parsed JSON directly (throws on error)
-      await authFetchJson(apiEndpoint, {
-        method: "POST",
-        headers: {
-          "Content-Type": "application/json",
-        },
-        body: JSON.stringify({
-          ...parsedData,
-          isNew: false,
-          originalItemId: itemId,
-        }),
-      });
-
-      setLastSaved(new Date());
-      notifications.hide(SESSION_EXPIRED_ID);
-      notifications.show({
-        title: "Salvo automaticamente",
-        message: ``,
-        color: "blue",
-        icon: <IconCheck />,
-        autoClose: 2000,
-      });
-    } catch (error) {
-      console.error("Erro no autosave:", error);
-      // Outros erros não são mostrados para não incomodar o usuário
-      notifySessionExpired(error);
-    } finally {
-      setIsAutoSaving(false);
-    }
-  };
-
-  // Salvar alterações
-  const handleSave = async () => {
-    if (!parsedData) {
-      notifications.show({
-        title: "Erro",
-        message: "JSON inválido. Corrija os erros antes de salvar.",
-        color: "red",
-        icon: <IconX />,
-      });
       return;
     }
 
-    if (!validation.valid) {
-      notifications.show({
-        title: "Erro de Validação",
-        message: validation.errors.join(", "),
-        color: "red",
-        icon: <IconX />,
-      });
-      return;
-    }
-
+    savingRef.current = true;
     setIsSaving(true);
+    const sentText = jsonText;
 
     try {
-      // authFetchJson returns parsed JSON directly (throws on error)
       const result = await authFetchJson(apiEndpoint, {
         method: "POST",
-        headers: {
-          "Content-Type": "application/json",
-        },
+        headers: { "Content-Type": "application/json" },
         body: JSON.stringify({
           ...parsedData,
           isNew: isNewItem,
@@ -331,30 +210,29 @@ export function useEditPage<T>({
         }),
       });
 
-      const now = new Date();
-      setLastSaved(now);
-      setLastManualSave(now);
+      // O que foi digitado durante o envio continua pendente.
       notifications.hide(SESSION_EXPIRED_ID);
-      notifications.show({
-        title: "Sucesso!",
-        message: result.message || `${itemType} salvo com sucesso`,
-        color: "green",
-        icon: <IconCheck />,
-      });
+      setSavedText(sentText);
+      setLastSaved(new Date());
 
-      // A URL identifica a linha editada. Após salvar, usa os dados atuais
-      // para abrir a URL correta (inclusive quando o email foi alterado).
-      if (getItemUrl) {
-        const newUrl = getItemUrl(parsedData);
-        router.push(newUrl);
-      } else if (isNewItem) {
-        setIsNewItem(false);
+      if (!isAutosave) {
+        notifications.show({
+          title: "Sucesso!",
+          message: result.message || `${itemType} salvo com sucesso`,
+          color: "green",
+          icon: <IconCheck />,
+        });
+
+        if (getItemUrl) {
+          router.push(getItemUrl(parsedData));
+        } else if (isNewItem) {
+          setIsNewItem(false);
+        }
       }
     } catch (error) {
-      console.error("Erro ao salvar:", error);
       if (notifySessionExpired(error)) return;
       notifications.show({
-        title: "Erro",
+        title: isAutosave ? "Erro no salvamento automático" : "Erro",
         message:
           error instanceof Error
             ? error.message
@@ -363,16 +241,51 @@ export function useEditPage<T>({
         icon: <IconX />,
       });
     } finally {
+      savingRef.current = false;
       setIsSaving(false);
     }
   };
 
-  // Resetar para dados de exemplo
+  // Salvamento automático: cada edição reinicia a contagem, então só salva
+  // quando o usuário para de editar. Item novo só é criado pelo botão.
+  useEffect(() => {
+    if (!hasUnsavedChanges || isNewItem || identityChanged) return;
+
+    const timer = setTimeout(
+      () => save({ isAutosave: true }),
+      AUTOSAVE_DELAY_MS,
+    );
+    return () => clearTimeout(timer);
+    // `save` é recriada a cada render; o timer só deve reiniciar quando o
+    // texto (ou o que já foi salvo) muda.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [jsonText, savedText, hasUnsavedChanges, isNewItem, identityChanged]);
+
+  // Fechar a aba ou recarregar com alterações pendentes pede confirmação.
+  useEffect(() => {
+    if (!hasUnsavedChanges) return;
+
+    const warnBeforeLeaving = (event: BeforeUnloadEvent) => {
+      event.preventDefault();
+    };
+    window.addEventListener("beforeunload", warnBeforeLeaving);
+    return () => window.removeEventListener("beforeunload", warnBeforeLeaving);
+  }, [hasUnsavedChanges]);
+
+  // Atualiza um campo específico (modo formulário)
+  const updateField = (field: keyof T, value: unknown) => {
+    if (!parsedData) return;
+    setJsonText(JSON.stringify({ ...parsedData, [field]: value }, null, 2));
+  };
+
+  const handleSave = () => save({ isAutosave: false });
+
+  // Volta para os dados de exemplo, mantendo o id/email do item
   const handleReset = () => {
-    const resetData: T = {
+    const current = itemData as { id?: string; email?: string } | null;
+    const resetData = {
       ...exampleData,
-      ...(itemData && { id: (itemData as any).id }),
-      ...(itemData && { email: (itemData as any).email }),
+      ...(current && { id: current.id, email: current.email }),
     };
     setJsonText(JSON.stringify(resetData, null, 2));
     notifications.show({
@@ -395,7 +308,7 @@ export function useEditPage<T>({
     parsedData,
     validation,
     lastSaved,
-    isAutoSaving,
+    hasUnsavedChanges,
     updateField,
     handleSave,
     handleReset,

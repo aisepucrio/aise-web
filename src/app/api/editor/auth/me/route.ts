@@ -1,7 +1,7 @@
 import { NextRequest, NextResponse } from "next/server";
 import { getSignedImageUrl } from "@shared/s3-images";
 import { getSession, type UserSession } from "@/lib/auth-server";
-import { SESSION_COOKIE } from "@/lib/session-token";
+import { SESSION_COOKIE, setSessionCookie } from "@/lib/session";
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
@@ -41,6 +41,9 @@ export async function GET(request: NextRequest) {
       { headers: { "Cache-Control": "no-store" } },
     );
 
+    if (session && session.userId > 0) {
+      await setSessionCookie(response, session.userId, session.picture);
+    }
     if (!session && request.cookies.has(SESSION_COOKIE)) {
       response.cookies.delete(SESSION_COOKIE);
     }

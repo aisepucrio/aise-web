@@ -41,6 +41,9 @@ model Team_Members {
   // (privilégio mínimo) já que esse campo controla acesso admin no editor.
   role         TeamRole  @default(user)
   is_active    Boolean   @default(true)
+  // Vira true no primeiro save do perfil e nunca volta: é o que decide a
+  // ativação automática, sem depender de campos que o membro pode apagar.
+  profile_completed Boolean @default(false)
 
   editable                        Team_Member_Editables?
   research_areas_team_members     Research_Areas_Team_Members[]

@@ -1,28 +1,37 @@
 // Server-side auth: o Google só confirma QUEM é o usuário, uma vez, no login.
-// Depois disso a sessão é o nosso próprio token (session-token.ts), e O QUE o
+// Depois disso a sessão é o nosso próprio token (session.ts), e O QUE o
 // usuário pode fazer vem do banco (Team_Members.role) a cada requisição.
 
 import { NextRequest, NextResponse } from "next/server";
+import { cookies } from "next/headers";
 import { OAuth2Client } from "google-auth-library";
-import { findUserAccess, syncLoginEmail } from "@shared/db";
+import { findUserById, findUserByEmail, syncLoginEmail } from "@shared/db";
 import {
   SESSION_COOKIE,
-  verifySessionToken,
-  type SessionIdentity,
-} from "@/lib/session-token";
+  readSessionIdentity,
+  readPreviousSession,
+} from "@/lib/session";
 
-const client = new OAuth2Client(process.env.GOOGLE_CLIENT_ID);
+const googleClientId = process.env.GOOGLE_CLIENT_ID?.trim();
+const client = new OAuth2Client(googleClientId);
 
 // Entra como admin sem login. Nunca vale em produção, mesmo se a variável
 // for configurada lá por engano.
 const DEV_MODE =
   process.env.DEV_MODE === "true" && process.env.NODE_ENV !== "production";
 const DEV_SESSION: UserSession = {
+  userId: 0,
   email: "debug@localhost",
   role: "admin",
 };
 
+interface SessionIdentity {
+  email: string;
+  picture?: string;
+}
+
 export interface UserSession extends SessionIdentity {
+  userId: number;
   role: "user" | "admin";
   /** Nome do perfil no time, se já preenchido. */
   name?: string;
@@ -33,10 +42,12 @@ export interface UserSession extends SessionIdentity {
 async function verifyGoogleToken(
   idToken: string,
 ): Promise<SessionIdentity | null> {
+  if (!googleClientId) throw new Error("GOOGLE_CLIENT_ID não configurado");
+
   try {
     const ticket = await client.verifyIdToken({
       idToken,
-      audience: process.env.GOOGLE_CLIENT_ID,
+      audience: googleClientId,
     });
 
     const payload = ticket.getPayload();
@@ -49,20 +60,6 @@ async function verifyGoogleToken(
   }
 }
 
-async function withRole(
-  identity: SessionIdentity | null,
-): Promise<UserSession | null> {
-  if (!identity) return null;
-  const access = await findUserAccess(identity.email);
-  if (!access) return null;
-  return {
-    ...identity,
-    role: access.role,
-    name: access.name ?? undefined,
-    profileImageUrl: access.imageUrl ?? undefined,
-  };
-}
-
 /** Login: valida o ID token do Google e confere se o email está cadastrado. */
 export async function authenticateWithGoogle(
   idToken: string,
@@ -71,17 +68,33 @@ export async function authenticateWithGoogle(
   if (!identity) return null;
   // Cadastro com outra pontuação de Gmail passa a usar o email do Google.
   await syncLoginEmail(identity.email);
-  return withRole(identity);
+  const member = await findUserByEmail(identity.email);
+  return member && { ...member, picture: identity.picture };
 }
 
 /** Resolves the current session from the request, or null if there isn't one. */
 export async function getSession(
   request: NextRequest,
 ): Promise<UserSession | null> {
-  if (DEV_MODE) return DEV_SESSION;
+  return sessionFromToken(request.cookies.get(SESSION_COOKIE)?.value);
+}
 
-  const token = request.cookies.get(SESSION_COOKIE)?.value;
-  return token ? withRole(await verifySessionToken(token)) : null;
+async function sessionFromToken(token?: string): Promise<UserSession | null> {
+  if (DEV_MODE) return DEV_SESSION;
+  if (!token) return null;
+  const identity = await readSessionIdentity(token);
+  if (!identity) {
+    const previous = await readPreviousSession(token);
+    if (!previous) return null;
+    const member = await findUserByEmail(previous.email);
+    return member && { ...member, picture: previous.picture };
+  }
+  const member = await findUserById(identity.userId);
+  return member && { ...member, picture: identity.picture };
+}
+
+export async function getSessionFromCookies(): Promise<UserSession | null> {
+  return sessionFromToken((await cookies()).get(SESSION_COOKIE)?.value);
 }
 
 /**

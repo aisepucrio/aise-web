@@ -1,5 +1,5 @@
 import { NextRequest, NextResponse } from "next/server";
-import { listResearches, upsertResearch, researchExists, type LegacyResearch } from "@shared/db";
+import { listResearches, upsertResearch, Prisma } from "@shared/db";
 import { validateResearchBeforeUpdate } from "@/lib/validations";
 import { requireUser } from "@/lib/auth-server";
 import { requireCSRF } from "@/lib/csrf-protection";
@@ -34,8 +34,11 @@ export async function POST(request: NextRequest) {
       return NextResponse.json({ error: validation.errors.join(", ") }, { status: 400 });
     }
 
-    const isNew = !(await researchExists(data.id));
-    await upsertResearch(data as LegacyResearch, isNew);
+    const { isNew, originalItemId } = data;
+    if (typeof isNew !== "boolean" || (!isNew && originalItemId !== data.id)) {
+      return NextResponse.json({ error: "Informe a operação e mantenha o ID original na edição." }, { status: 400 });
+    }
+    await upsertResearch(data, isNew);
 
     return NextResponse.json({
       success: true,
@@ -43,6 +46,10 @@ export async function POST(request: NextRequest) {
     });
   } catch (error: unknown) {
     if (error instanceof NextResponse) return error;
+    if (error instanceof Prisma.PrismaClientKnownRequestError) {
+      if (error.code === "P2002") return NextResponse.json({ error: "Este ID já está cadastrado." }, { status: 409 });
+      if (error.code === "P2025") return NextResponse.json({ error: "Cadastro não encontrado." }, { status: 404 });
+    }
     const message = error instanceof Error ? error.message : "Erro ao salvar research";
     return NextResponse.json({ error: message }, { status: 500 });
   }

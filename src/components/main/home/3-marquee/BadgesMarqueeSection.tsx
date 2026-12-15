@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useState, useRef } from "react";
+import { useRef } from "react";
 import { Box, Divider } from "@mantine/core";
 import { useMediaQuery } from "@mantine/hooks";
 import { motion, useInView } from "framer-motion";
@@ -9,29 +9,16 @@ import Badge from "@/components/main/Badge";
 
 const MotionBox = motion(Box as any);
 
-interface BadgesData {
+export interface BadgesData {
   researchInterests: string[];
   technologies: string[];
   knowledge: string[];
 }
 
-export default function BadgesMarqueeSection() {
+export default function BadgesMarqueeSection({ badges }: { badges: BadgesData }) {
   const isMobile = useMediaQuery("(max-width: 62em)");
   const ref = useRef(null);
   const isInView = useInView(ref, { once: true, amount: 0.15 });
-
-  const [badges, setBadges] = useState<BadgesData>({
-    researchInterests: [],
-    technologies: [],
-    knowledge: [],
-  });
-
-  useEffect(() => {
-    fetch("/api/team/badges")
-      .then((res) => res.json())
-      .then((data) => setBadges(data))
-      .catch((err) => console.error("Error fetching badges:", err));
-  }, []);
 
   return (
     <>

@@ -17,3 +17,4 @@ export * from "./ToolDetailView";
 export * from "./ToolHeroCard";
 export * from "./ToolCardCompact";
 export * from "./ProjectCard";
+export * from "./InactiveMemberWrapper";

@@ -194,23 +194,73 @@ export function validateBirthday(birthday: string): boolean {
 }
 
 /**
- * Validates that a link contains a specific keyword.
- * Link fields are optional - if empty/null/undefined, no validation is performed.
+ * Lê o link como URL http(s); sem protocolo vale como https (ex.: "github.com/x").
+ * Qualquer outro protocolo (javascript:, data:...) devolve null.
  */
-const validateLinkWithKeyword = (
+function toHttpUrl(value: string): URL | null {
+  const raw = value.trim();
+  const hasProtocol = /^[a-z][a-z0-9+.-]*:/i.test(raw);
+  try {
+    const url = new URL(hasProtocol ? raw : `https://${raw}`);
+    return url.protocol === "http:" || url.protocol === "https:" ? url : null;
+  } catch {
+    return null;
+  }
+}
+
+// Aceita o domínio, subdomínios (www.) e sufixo de país (scholar.google.com.br).
+function hostMatches(host: string, domain: string): boolean {
+  const withoutCountry = host.replace(/\.[a-z]{2}$/, "");
+  return [host, withoutCountry].some(
+    (candidate) => candidate === domain || candidate.endsWith(`.${domain}`)
+  );
+}
+
+/**
+ * Link opcional: se preenchido, tem que ser http(s) e, quando informado,
+ * do domínio esperado. Evita link de phishing ou javascript: no site.
+ */
+const validateLink = (
   errors: string[],
   label: string,
   value: unknown,
-  keyword: string
+  domain?: string
 ) => {
   if (value === undefined || value === null) return;
 
   const str = String(value);
-  if (isBlank(str)) return; // empty is valid (means the link is not provided)
+  if (isBlank(str)) return; // vazio = link não informado
 
-  if (!str.toLowerCase().includes(keyword.toLowerCase())) {
-    errors.push(`✖ ${label}: The link must contain "${keyword}"`);
+  const url = toHttpUrl(str);
+  if (!url) {
+    errors.push(`✖ ${label}: Use an http or https link`);
+    return;
   }
+  if (domain && !hostMatches(url.hostname.toLowerCase(), domain)) {
+    errors.push(`✖ ${label}: The link must be on ${domain}`);
+  }
+};
+
+const validateMemberLinks = (
+  errors: string[],
+  social: TeamMemberData["socialLinks"] = {}
+) => {
+  validateLink(errors, "Lattes", social.lattes, "lattes.cnpq.br");
+  validateLink(errors, "LinkedIn", social.linkedin, "linkedin.com");
+  validateLink(errors, "GitHub", social.github, "github.com");
+  validateLink(errors, "Google Scholar", social.googleScholar, "scholar.google.com");
+  validateLink(errors, "ORCID", social.orcid, "orcid.org");
+  validateLink(errors, "Personal website", social.personalWebsite);
+};
+
+const validateToolLinks = (
+  errors: string[],
+  links: Partial<ToolData["links"]> = {}
+) => {
+  validateLink(errors, "Github Link", links.github, "github.com");
+  validateLink(errors, "Webapp Link", links.webapp);
+  validateLink(errors, "API Link", links.api);
+  validateLink(errors, "Docs Link", links.docs);
 };
 
 /* ----------------------------- Before update/create ------------------------- */
@@ -293,6 +343,8 @@ export function validateToolBeforeUpdate(tool: ToolData): ValidationResult {
     errors.push("✖ Reserved ID. Use a unique ID for the tool.");
   }
 
+  validateToolLinks(errors, tool?.links);
+
   return result(errors);
 }
 
@@ -303,6 +355,7 @@ export function validateMemberBeforeUpdate(
 
   // keep it consistent with the main email rule
   requireEmail(errors, member?.email);
+  validateMemberLinks(errors, member?.socialLinks);
 
   return result(errors);
 }
@@ -385,17 +438,7 @@ export function validateMemberData(member: TeamMemberData): ValidationResult {
     );
   }
 
-  const social = member.socialLinks || {};
-  validateLinkWithKeyword(errors, "Lattes", social.lattes, "lattes");
-  validateLinkWithKeyword(errors, "LinkedIn", social.linkedin, "linkedin");
-  validateLinkWithKeyword(errors, "GitHub", social.github, "github");
-  validateLinkWithKeyword(
-    errors,
-    "Google Scholar",
-    social.googleScholar,
-    "scholar"
-  );
-  validateLinkWithKeyword(errors, "ORCID", social.orcid, "orcid");
+  validateMemberLinks(errors, member.socialLinks);
 
   // Validate birthday format if provided
   if (member.birthday && !isBlank(member.birthday)) {
@@ -454,8 +497,7 @@ export function validateToolData(tool: ToolData): ValidationResult {
     );
   }
 
-  const links = tool.links || {};
-  validateLinkWithKeyword(errors, "Github Link", links.github, "github");
+  validateToolLinks(errors, tool.links);
 
   return result(errors);
 }

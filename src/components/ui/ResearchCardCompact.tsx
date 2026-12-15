@@ -26,7 +26,7 @@ export interface ResearchCardCompactData {
   id: string;
   name: string;
   shortDescription: string;
-  description: string;
+  longDescription?: string;
   highlightImageUrl: string;
   duration: string;
   projects?: any[];
@@ -234,9 +234,10 @@ export function ResearchCardCompact({
               {/* Description */}
               <Text
                 size="sm"
+                lineClamp={3}
                 style={{ color: "#64748b", lineHeight: 1.6, flex: 1 }}
               >
-                {research.description}
+                {research.longDescription}
               </Text>
 
               {/* Mobile stats with labels */}

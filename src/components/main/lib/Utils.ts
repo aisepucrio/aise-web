@@ -46,3 +46,14 @@ export function sortTeamMembers<T extends HasNamePosition>(
     return pos !== 0 ? pos : compareText(a.name, b.name);
   });
 }
+
+// Slug da URL do perfil a partir do nome: "José da Silva" -> "jose-da-silva"
+export function generateSlug(name: string): string {
+  return name
+    .toLowerCase()
+    .normalize("NFD")
+    .replace(/[̀-ͯ]/g, "") // remove acentos
+    .replace(/[^a-z0-9\s-]/g, "") // remove caracteres especiais
+    .trim()
+    .replace(/\s+/g, "-");
+}

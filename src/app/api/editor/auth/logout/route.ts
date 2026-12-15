@@ -1,6 +1,6 @@
 import { NextRequest, NextResponse } from "next/server";
 import { requireCSRF } from "@/lib/csrf-protection";
-import { SESSION_COOKIE } from "@/lib/session-token";
+import { SESSION_COOKIE } from "@/lib/session";
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";

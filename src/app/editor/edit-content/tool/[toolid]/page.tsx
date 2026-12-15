@@ -95,7 +95,7 @@ export default function EditToolPage() {
     parsedData,
     validation,
     lastSaved,
-    isAutoSaving,
+    hasUnsavedChanges,
     updateField,
     handleSave,
     handleReset,
@@ -159,7 +159,7 @@ export default function EditToolPage() {
       onReset={handleReset}
       isSaving={isSaving}
       lastSaved={lastSaved}
-      isAutoSaving={isAutoSaving}
+      hasUnsavedChanges={hasUnsavedChanges}
       formEditor={
         parsedData && (
           <Stack gap="md" style={{ paddingRight: 8 }}>

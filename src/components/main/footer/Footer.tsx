@@ -1,11 +1,9 @@
 "use client";
 
-import { useEffect, useState } from "react";
 import {
   Group,
   Text,
   Stack,
-  Image,
   Anchor,
   Container,
   Grid,
@@ -17,7 +15,6 @@ import {
 } from "@mantine/core";
 import {
   IconMail,
-  IconPhone,
   IconMapPin,
   IconArrowUp,
   IconTool,
@@ -27,37 +24,22 @@ import {
 } from "@tabler/icons-react";
 import footerData from "@/../public/json/footer.json";
 
-export default function Footer() {
-  const [teamCount, setTeamCount] = useState(0);
-  const [publicationsCount, setPublicationsCount] = useState(0);
-  const [toolsCount, setToolsCount] = useState(0);
-  const [researchCount, setResearchCount] = useState(0);
+export interface FooterCounts {
+  team: number;
+  research: number;
+  publications: number;
+  tools: number;
+}
 
-  useEffect(() => {
-    fetch("/api/team")
-      .then((res) => res.json())
-      .then((data) => setTeamCount(data.team?.filter(Boolean).length || 0))
-      .catch(() => setTeamCount(0));
-
-    fetch("/api/publications")
-      .then((res) => res.json())
-      .then((data) =>
-        setPublicationsCount(data.publications?.filter(Boolean).length || 0),
-      )
-      .catch(() => setPublicationsCount(0));
-
-    fetch("/api/researches")
-      .then((res) => res.json())
-      .then((data) =>
-        setResearchCount(data.researches?.filter(Boolean).length || 0),
-      )
-      .catch(() => setResearchCount(0));
-
-    fetch("/api/tools")
-      .then((res) => res.json())
-      .then((data) => setToolsCount(data.tools?.filter(Boolean).length || 0))
-      .catch(() => setToolsCount(0));
-  }, []);
+// As contagens vêm do servidor (SiteLayout), já prontas na primeira pintura.
+export default function Footer({ counts }: { counts: FooterCounts }) {
+  const placeholders = footerData.statsPlaceholder;
+  const stats = [
+    { label: "Members", icon: IconUsers, value: counts.team || placeholders.members },
+    { label: "Research", icon: IconFlask, value: counts.research || placeholders.research },
+    { label: "Publications", icon: IconFileText, value: counts.publications || placeholders.publications },
+    { label: "Tools", icon: IconTool, value: counts.tools || placeholders.tools },
+  ];
 
   const scrollToTop = () => {
     window.scrollTo({ top: 0, behavior: "smooth" });
@@ -113,61 +95,19 @@ export default function Footer() {
 
               {/* Quick Stats */}
               <Group gap="xl">
-                <Flex align="center" gap={"xs"}>
-                  <IconUsers size={20} color="var(--primary)" />
-                  <Stack gap={0}>
-                    <Text size="sm" fw={600} c="gray.8">
-                      {teamCount > 0
-                        ? teamCount
-                        : footerData.statsPlaceholder.members}
-                    </Text>
-                    <Text size="xs" c="gray.6">
-                      Members
-                    </Text>
-                  </Stack>
-                </Flex>
-
-                <Flex align="center" gap={"xs"}>
-                  <IconFlask size={20} color="var(--primary)" />
-                  <Stack gap={0}>
-                    <Text size="sm" fw={600} c="gray.8">
-                      {researchCount > 0
-                        ? researchCount
-                        : footerData.statsPlaceholder.research}
-                    </Text>
-                    <Text size="xs" c="gray.6">
-                      Research
-                    </Text>
-                  </Stack>
-                </Flex>
-
-                <Flex align="center" gap={"xs"}>
-                  <IconFileText size={20} color="var(--primary)" />
-                  <Stack gap={0}>
-                    <Text size="sm" fw={600} c="gray.8">
-                      {publicationsCount > 0
-                        ? publicationsCount
-                        : footerData.statsPlaceholder.publications}
-                    </Text>
-                    <Text size="xs" c="gray.6">
-                      Publications
-                    </Text>
-                  </Stack>
-                </Flex>
-
-                <Flex align="center" gap={"xs"}>
-                  <IconTool size={20} color="var(--primary)" />
-                  <Stack gap={0}>
-                    <Text size="sm" fw={600} c="gray.8">
-                      {toolsCount > 0
-                        ? toolsCount
-                        : footerData.statsPlaceholder.tools}
-                    </Text>
-                    <Text size="xs" c="gray.6">
-                      Tools
-                    </Text>
-                  </Stack>
-                </Flex>
+                {stats.map(({ label, icon: Icon, value }) => (
+                  <Flex key={label} align="center" gap="xs">
+                    <Icon size={20} color="var(--primary)" />
+                    <Stack gap={0}>
+                      <Text size="sm" fw={600} c="gray.8">
+                        {value}
+                      </Text>
+                      <Text size="xs" c="gray.6">
+                        {label}
+                      </Text>
+                    </Stack>
+                  </Flex>
+                ))}
               </Group>
             </Stack>
           </Grid.Col>

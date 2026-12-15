@@ -1,7 +1,7 @@
 import { NextRequest, NextResponse } from "next/server";
-import { listTeamMembers, upsertTeamMember } from "@shared/db";
+import { listPublicTeamMembers, listTeamMembers, normalizeEmail, upsertTeamMember } from "@shared/db";
 import { validateMemberBeforeUpdate } from "@/lib/validations";
-import { getEditorSession, requireUser } from "@/lib/auth-server";
+import { getSession, requireUser } from "@/lib/auth-server";
 import { requireCSRF } from "@/lib/csrf-protection";
 import { signContentImages } from "@/lib/sign-content-images";
 
@@ -9,29 +9,23 @@ export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
 
 // Rota compartilhada entre o site público e o editor:
-// - site público (logado ou não): só os ativos
-// - editor (?scope=editor), admin: todos os membros (inclusive inativos)
-// - editor (?scope=editor), usuário comum: só o próprio registro (edição
-//   restrita ao próprio perfil, conforme WAIS17)
+// - editor (?scope=editor): admin vê todos; usuário comum só o próprio (WAIS17)
+// - site público com admin: também os inativos, que o site marca como tal;
+//   perfis nunca preenchidos ficam de fora (sairiam como card vazio)
+// - site público sem admin (logado ou não): só os ativos
 export async function GET(request: NextRequest) {
   try {
-    const session = await getEditorSession(request);
-    const team = await listTeamMembers(
-      session?.role === "admin"
-        ? {}
-        : session
-          ? { email: session.email }
-          : { onlyActive: true },
-    );
-    // A data de nascimento é dado pessoal e o site não usa: só vai no editor.
-    const visible = session
-      ? team
-      : team.map((member) => ({ ...member, birthday: undefined }));
+    const isEditor = request.nextUrl.searchParams.get("scope") === "editor";
+    const session = isEditor ? await requireUser(request) : await getSession(request);
+    const team = isEditor && session
+      ? await listTeamMembers(session.role === "admin" ? {} : { email: session.email })
+      : await listPublicTeamMembers(session?.role === "admin");
     return NextResponse.json(
-      { team: await signContentImages(visible) },
+      { team: await signContentImages(team) },
       { headers: { "Cache-Control": "no-store" } },
     );
   } catch (error: unknown) {
+    if (error instanceof NextResponse) return error;
     console.error("Error reading team:", error);
     return NextResponse.json({ error: "Team data not found" }, { status: 500 });
   }
@@ -47,7 +41,7 @@ export async function POST(request: NextRequest) {
     if (typeof body?.email !== "string" || !body.email.trim()) {
       return NextResponse.json({ error: "Email is required" }, { status: 400 });
     }
-    const member = { ...body, email: body.email.trim().toLowerCase() };
+    const member = { ...body, email: normalizeEmail(body.email) };
     const isNew = data.isNew === true;
     const originalEmail = String(data.originalItemId || member.email).trim();
     const isOwnProfile = originalEmail.toLowerCase() === session.email.toLowerCase();

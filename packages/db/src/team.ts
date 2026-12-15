@@ -21,6 +21,8 @@ export interface LegacyTeamMember {
   name: string;
   position: string;
   is_alumni?: boolean;
+  // Só leitura: o editor muda pelo toggle "Ativo", nunca pelo formulário.
+  is_active?: boolean;
   university?: string;
   imageUrl: string;
   description: string;
@@ -44,6 +46,17 @@ type MemberWithRelations = Team_Members & {
     | (Team_Member_Editables & { items: Team_Member_Items[] })
     | null;
 };
+
+/* ----------------------------------- Email ----------------------------------- */
+
+/**
+ * Formato único de email no banco: sem espaços nas pontas e minúsculo. Toda
+ * leitura e escrita passa por aqui, e o CHECK da migration V2 garante que
+ * nada fora desse formato entre por outro caminho.
+ */
+export function normalizeEmail(email: string): string {
+  return email.trim().toLowerCase();
+}
 
 /* ------------------------------ Datas (DD/MM/YYYY) ----------------------------- */
 
@@ -77,6 +90,7 @@ function toLegacy(row: MemberWithRelations): LegacyTeamMember {
     name: row.name ?? "",
     position: editable.position ?? "",
     is_alumni: editable.is_alumni,
+    is_active: row.is_active,
     university: editable.university ?? "",
     imageUrl: editable.imageUrl ?? "",
     description: editable.description ?? "",
@@ -104,7 +118,7 @@ function buildEditableData(member: LegacyTeamMember) {
     university: member.university || null,
     imageUrl: member.imageUrl || null,
     description: member.description || null,
-    contact_email: member.email || null,
+    contact_email: member.email ? normalizeEmail(member.email) : null,
     lattes: member.socialLinks?.lattes || null,
     personalWebsite: member.socialLinks?.personalWebsite || null,
     linkedin: member.socialLinks?.linkedin || null,
@@ -132,18 +146,24 @@ function buildItems(member: LegacyTeamMember) {
 /* ----------------------------------- Reads ----------------------------------- */
 
 export async function listTeamMembers(
-  opts: { onlyActive?: boolean; email?: string } = {},
+  opts: { onlyActive?: boolean; onlyCompleted?: boolean; email?: string } = {},
 ): Promise<LegacyTeamMember[]> {
   const rows = await prisma.team_Members.findMany({
-    where: opts.email
-      ? { google_email: { equals: opts.email, mode: "insensitive" } }
-      : opts.onlyActive
-        ? { is_active: true }
-        : undefined,
+    where: {
+      ...(opts.email ? { google_email: emailEquals(opts.email) } : {}),
+      ...(opts.onlyActive ? { is_active: true } : {}),
+      ...(opts.onlyCompleted ? { profile_completed: true } : {}),
+    },
     include: { editable: { include: { items: true } } },
     orderBy: { id: "asc" },
   });
   return rows.filter((r): r is MemberWithRelations & { editable: NonNullable<MemberWithRelations["editable"]> } => !!r.editable).map(toLegacy);
+}
+
+/** Dados que podem sair do servidor nas páginas públicas e na API do site. */
+export async function listPublicTeamMembers(isAdmin: boolean) {
+  const members = await listTeamMembers(isAdmin ? { onlyCompleted: true } : { onlyActive: true });
+  return members.map(({ birthday: _birthday, ...profile }) => profile);
 }
 
 /* --------------------------- Usuários / acesso (WAIS19) --------------------------- */
@@ -158,16 +178,26 @@ export interface TeamUser {
   is_active: boolean;
 }
 
-function emailEquals(email: string) {
-  return { equals: email.trim(), mode: "insensitive" as const };
+/** Usado pela sessão (JWT guarda só o id): email e papel atuais do membro. */
+export async function findUserById(id: number) {
+  const row = await prisma.team_Members.findUnique({
+    where: { id },
+    select: {
+      id: true, google_email: true, role: true, name: true,
+      editable: { select: { imageUrl: true } },
+    },
+  });
+  return row && {
+    userId: row.id,
+    email: normalizeEmail(row.google_email),
+    role: row.role,
+    name: row.name?.trim() || undefined,
+    profileImageUrl: row.editable?.imageUrl?.trim() || undefined,
+  };
 }
 
-export interface UserAccess {
-  role: TeamRole;
-  /** Nome do perfil; null enquanto a pessoa não preencheu. */
-  name: string | null;
-  /** Foto do perfil no time (Team_Member_Editables.imageUrl), se preenchida. */
-  imageUrl: string | null;
+function emailEquals(email: string) {
+  return { equals: normalizeEmail(email), mode: "insensitive" as const };
 }
 
 // No Gmail os pontos antes do @ não contam: "joao.silva@gmail.com" e
@@ -213,19 +243,9 @@ async function findMemberByEmail(
 }
 
 /** Papel de acesso ao editor + nome e foto do perfil, ou null se o email não está cadastrado. */
-export async function findUserAccess(email: string): Promise<UserAccess | null> {
+export async function findUserByEmail(email: string) {
   const member = await findMemberByEmail(email);
-  if (!member) return null;
-  const row = await prisma.team_Members.findUnique({
-    where: { id: member.id },
-    select: { role: true, name: true, editable: { select: { imageUrl: true } } },
-  });
-  if (!row) return null;
-  return {
-    role: row.role,
-    name: row.name?.trim() || null,
-    imageUrl: row.editable?.imageUrl?.trim() || null,
-  };
+  return member && findUserById(member.id);
 }
 
 /**
@@ -236,7 +256,7 @@ export async function findUserAccess(email: string): Promise<UserAccess | null> 
 export async function syncLoginEmail(googleEmail: string): Promise<void> {
   const email = googleEmail.trim().toLowerCase();
   const member = await findMemberByEmail(email);
-  if (!member || member.google_email.toLowerCase() === email) return;
+  if (!member || member.google_email === email) return;
 
   const oldEmail = member.google_email;
   await prisma.$transaction([
@@ -297,6 +317,29 @@ export async function setUserRole(email: string, role: TeamRole): Promise<boolea
 }
 
 /**
+ * Mostra ou esconde o membro do site público, sem mexer no acesso ao editor.
+ * Retorna "not_found" se o email não está cadastrado e "empty_profile" ao
+ * tentar ativar quem ainda não preencheu o perfil (sairia um card vazio no site).
+ */
+export async function setUserActive(
+  email: string,
+  isActive: boolean,
+): Promise<"ok" | "not_found" | "empty_profile"> {
+  const existing = await prisma.team_Members.findFirst({
+    where: { google_email: emailEquals(email) },
+    select: { id: true, name: true },
+  });
+  if (!existing) return "not_found";
+  if (isActive && !existing.name) return "empty_profile";
+
+  await prisma.team_Members.update({
+    where: { id: existing.id },
+    data: { is_active: isActive },
+  });
+  return "ok";
+}
+
+/**
  * Exclui o usuário de vez: acesso ao editor e perfil. Perfil (editable),
  * itens e vínculos com researches/tools saem junto pelo ON DELETE CASCADE.
  * Retorna false se o email não está cadastrado.
@@ -316,6 +359,7 @@ export async function upsertTeamMember(
   isNew: boolean,
   originalEmail: string = member.email,
 ): Promise<void> {
+  const email = normalizeEmail(member.email);
   const editableData = buildEditableData(member);
   const items = buildItems(member);
   const birth_date = parseBirthday(member.birthday);
@@ -328,9 +372,10 @@ export async function upsertTeamMember(
 
     await prisma.team_Members.create({
       data: {
-        google_email: member.email,
+        google_email: email,
         name: member.name || null,
         birth_date,
+        profile_completed: true,
         editable: { create: { ...editableData, items: { create: items } } },
       },
     });
@@ -351,14 +396,15 @@ export async function upsertTeamMember(
   await prisma.$transaction(async (tx) => {
     await tx.team_Members.update({
       where: { id: existing.id },
-      // Reativa automaticamente: só muda algo pra um usuário recém-criado
-      // (WAIS19), já que o formulário completo exige todos os campos antes
-      // de deixar salvar — chegar até aqui já significa perfil completo.
+      // Só ativa no primeiro preenchimento do perfil. Depois disso quem
+      // decide é o toggle "Ativo" do admin, então salvar não pode reativar.
       data: {
-        google_email: member.email,
+        google_email: email,
         name: member.name || null,
         birth_date,
-        is_active: true,
+        ...(existing.profile_completed
+          ? {}
+          : { is_active: true, profile_completed: true }),
       },
     });
 
